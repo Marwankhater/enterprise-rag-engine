@@ -139,3 +139,30 @@ def test_other_citation_styles_are_understood() -> None:
     }
     for raw, (text, used) in cases.items():
         assert resolve_markers(raw, labels) == (text, used), raw
+
+
+async def test_mixed_question_is_split_between_sql_and_documents() -> None:
+    settings = get_settings()
+    reply = json.dumps(
+        {
+            "intent": "hybrid_both",
+            "reason": "data and policy",
+            "data_question": "How many Enterprise customers do we have?",
+            "document_question": "What support do Enterprise customers get?",
+        }
+    )
+    llm = ScriptedLLM({"route_intent": [reply]})
+    sql_tool = SQLTool(llm, settings)
+    nodes = AgentNodes(llm, None, PassthroughReranker(), sql_tool, None, settings)  # type: ignore[arg-type]
+    try:
+        update = await nodes.route_intent(
+            {
+                "standalone_question": "How many Enterprise customers do we have, and what support do they get?",
+                "principal": ENGINEER,
+            }
+        )
+    finally:
+        await sql_tool.engine.dispose()
+    assert update["intent"] == "hybrid_both"
+    assert update["data_question"] == "How many Enterprise customers do we have?"
+    assert update["document_question"] == "What support do Enterprise customers get?"
