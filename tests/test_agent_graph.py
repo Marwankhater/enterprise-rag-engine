@@ -123,3 +123,19 @@ def test_numbered_markers_become_labels() -> None:
     text, used = resolve_markers("Pro is $29 [1]. Refunds take 30 days [2][2]. Bogus [7].", labels)
     assert text == "Pro is $29 [FAQ | p. 1]. Refunds take 30 days [Handbook | Refunds]. Bogus."
     assert used == [0, 1]
+
+
+def test_other_citation_styles_are_understood() -> None:
+    from app.agents.nodes import resolve_markers
+
+    labels = ["[FAQ | p. 1]", "[Handbook | Refunds]", "[Sales database | query]"]
+    cases = {
+        "Pro is $29 【1†L3-L5】.": ("Pro is $29 [FAQ | p. 1].", [0]),
+        "Both apply 【1】【2】.": ("Both apply [FAQ | p. 1][Handbook | Refunds].", [0, 1]),
+        "Both apply [1, 2].": ("Both apply [FAQ | p. 1][Handbook | Refunds].", [0, 1]),
+        "All three [1-3].": ("All three [FAQ | p. 1][Handbook | Refunds][Sales database | query].", [0, 1, 2]),
+        "Revenue was 4,200 [Source 3].": ("Revenue was 4,200 [Sales database | query].", [2]),
+        "المبلغ 29 [١].": ("المبلغ 29 [FAQ | p. 1].", [0]),
+    }
+    for raw, (text, used) in cases.items():
+        assert resolve_markers(raw, labels) == (text, used), raw

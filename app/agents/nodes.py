@@ -26,6 +26,7 @@ log = logging.getLogger(__name__)
 INTENTS: tuple[Intent, ...] = ("unstructured_rag", "structured_sql", "hybrid_both", "out_of_scope")
 _ARABIC = re.compile(r"[؀-ۿ]")
 _NUMBER = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?%?")
+NO_CITATION = "the answer cites no source"
 _CITATION = re.compile(r"\[([^\[\]|]{2,200})\|\s*([^\[\]]{1,120})\]")
 
 REWRITE_PROMPT = """You turn the user's latest message into a standalone search question.
@@ -129,6 +130,32 @@ def numbered_sources(contexts: list[ContextBlock], sql: SQLResult | None) -> tup
 
 
 _MARKER = re.compile(r"\[(\d{1,2})\]")
+# Other ways models write the same citation: 【1】, 【1†L3-L5】, [1, 2], [1-3], [Source 1], [١]
+_ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+_LENTICULAR = re.compile(r"【\s*(\d{1,2})(?:†[^】]*)?\s*】")
+_NAMED = re.compile(r"\[(?:source|Source|SOURCE|src|S|المصدر)\s*#?(\d{1,2})\]")
+_GROUP = re.compile(r"\[(\d{1,2}(?:\s*(?:,|،|;|-|–|and|&)\s*\d{1,2})+)\]")
+
+
+def normalize_markers(answer: str) -> str:
+    """Rewrite the citation styles models use into plain [n] markers."""
+
+    def group(match: re.Match[str]) -> str:
+        body = match.group(1)
+        numbers: list[int] = []
+        for part in re.split(r"\s*(?:,|،|;|and|&)\s*", body):
+            bounds = re.split(r"\s*[-–]\s*", part)
+            if len(bounds) == 2 and bounds[0].isdigit() and bounds[1].isdigit():
+                low, high = int(bounds[0]), int(bounds[1])
+                numbers.extend(range(low, high + 1) if 0 < high - low < 10 else (low, high))
+            elif part.isdigit():
+                numbers.append(int(part))
+        return "".join(f"[{n}]" for n in numbers)
+
+    text = re.sub(r"[\[【][^\]】]{0,40}[\]】]", lambda m: m.group(0).translate(_ARABIC_DIGITS), answer)
+    text = _LENTICULAR.sub(r"[\1]", text)
+    text = _NAMED.sub(r"[\1]", text)
+    return _GROUP.sub(group, text)
 
 
 def resolve_markers(answer: str, labels: list[str]) -> tuple[str, list[int]]:
@@ -147,7 +174,7 @@ def resolve_markers(answer: str, labels: list[str]) -> tuple[str, list[int]]:
             return labels[index]
         return ""
 
-    text = _MARKER.sub(swap, answer)
+    text = _MARKER.sub(swap, normalize_markers(answer))
     for label in labels:  # collapse "[A][A]" left by "[1][1]"
         text = text.replace(label + label, label)
     return re.sub(r"[ \t]+([.,;:])", r"\1", text).strip(), sorted(used)
@@ -299,11 +326,17 @@ class AgentNodes:
         contexts = state.get("contexts") or []
         sources, labels = numbered_sources(contexts, state.get("sql_result"))
         feedback = ""
-        if state.get("unsupported_claims"):
-            claims = "; ".join(state["unsupported_claims"][:5])
+        previous = [c for c in state.get("unsupported_claims") or [] if c != NO_CITATION]
+        if previous:
+            claims = "; ".join(previous[:5])
             feedback = (
                 f"Your previous answer included claims the sources do not support: {claims}. "
                 "Remove them or correct them from the sources."
+            )
+        if NO_CITATION in (state.get("unsupported_claims") or []):
+            feedback += (
+                " Your previous answer had no citation markers. Put the source number in square brackets, "
+                "like [1], right after every sentence that uses it."
             )
         language = "Arabic" if state.get("language") == "ar" else "English"
         prompt = ANSWER_PROMPT.format(language=language, feedback=feedback, sources=sources)
@@ -367,7 +400,7 @@ class AgentNodes:
                 if not data.get("grounded", not unsupported) and not unsupported:
                     unsupported = ["answer marked as not grounded"]
         if not state.get("citations") and answer:
-            unsupported.append("the answer cites no source")
+            unsupported.append(NO_CITATION)
         return {"unsupported_claims": unsupported, "steps": ["verify_hallucination"], "usage": usage}
 
     # Terminal ---------------------------------------------------------------------------------
