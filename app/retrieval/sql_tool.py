@@ -141,7 +141,9 @@ SQL_PROMPT = """You write one PostgreSQL SELECT query that answers the question 
 {schema}
 Rules: read-only SELECT only, qualify tables with sales., no comments, at most {max_rows} rows,
 use ISO dates. Reply with a JSON object: {{"sql": "...", "explanation": "one sentence"}}.
-If the schema cannot answer the question, reply {{"sql": null, "explanation": "why"}}."""
+If the question also asks about something outside the schema, such as a policy or a rule, ignore that
+part and write the query for the part the schema covers.
+If the schema cannot answer the question at all, reply {{"sql": null, "explanation": "why"}}."""
 
 
 @dataclass

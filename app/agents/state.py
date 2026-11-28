@@ -37,6 +37,8 @@ class AgentState(TypedDict, total=False):
     standalone_question: str
     search_queries: list[str]
     intent: Intent
+    data_question: str  # hybrid_both: the part the sales data answers
+    document_question: str  # hybrid_both: the part the documents answer
     # evidence
     contexts: list[ContextBlock]
     sql_result: SQLResult | None

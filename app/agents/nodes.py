@@ -32,6 +32,8 @@ _CITATION = re.compile(r"\[([^\[\]|]{2,200})\|\s*([^\[\]]{1,120})\]")
 REWRITE_PROMPT = """You turn the user's latest message into a standalone search question.
 Resolve pronouns and references using the conversation. Keep names, numbers, product terms and
 the user's language. If the message asks several things, also list each part as its own query.
+If the message is not in English, also add an English version of the query, since most documents are
+in English. Add one query that uses other common words for the key terms.
 {feedback}
 Reply with JSON: {{"standalone_question": "...", "search_queries": ["...", "..."]}}"""
 
@@ -46,7 +48,10 @@ Labels:
 - out_of_scope: unrelated to the company (general knowledge, chit-chat, opinions, general coding help).
 Internal tools, commands, onboarding steps, runbooks and engineering practices are company topics,
 so a question like "what does make bootstrap do?" is unstructured_rag.
-Reply with JSON: {"intent": "<label>", "reason": "<few words>"}"""
+For hybrid_both, also split the question: data_question is the part the sales data answers, and
+document_question is the part the documents answer, each as a complete question on its own.
+Reply with JSON: {"intent": "<label>", "reason": "<few words>", "data_question": "",
+"document_question": ""}"""
 
 GRADE_PROMPT = """You check whether retrieved evidence can answer a question.
 For each numbered source, decide if it contains information that helps answer the question.
@@ -59,7 +64,8 @@ Rules:
 - Use only facts stated in the sources. Do not add outside knowledge or assumptions.
 - After each sentence that uses a source, cite it with the source number in square brackets,
   for example [1] or [1][2]. Use only the numbers listed below.
-- Copy numbers, amounts, dates and limits exactly as they appear in the sources.
+- Copy numbers, amounts, dates and limits exactly as they appear in the sources. You may do simple
+  arithmetic on them (a difference, a total, a percentage); name the figures you used.
 - If the sources answer only part of the question, answer that part and say plainly what is not
   covered.
 - Answer in {language}. Be concise: a short paragraph or a few bullet points.
@@ -69,7 +75,9 @@ Sources:
 
 VERIFY_PROMPT = """You verify an answer against its sources.
 List every factual claim in the answer (each number, amount, date, limit, name or rule) and check
-whether the sources state it. Paraphrase is fine; a claim the sources do not state is unsupported.
+whether the sources state it. Paraphrase is fine, and a figure worked out with simple arithmetic from
+figures in the sources (a difference, a total, a percentage) is supported. A claim the sources do not
+state is unsupported.
 Reply with JSON: {"unsupported": ["<claim>", ...], "grounded": true|false}
 grounded is true only when the unsupported list is empty."""
 
@@ -229,7 +237,7 @@ class AgentNodes:
             "language": state.get("language") or detect_language(question),
             "steps": ["rewrite_query"],
         }
-        if not history and not retrying:
+        if not history and not retrying and update["language"] == "en":
             update.update(standalone_question=question, search_queries=[question])
             return update
         feedback = ""
@@ -266,7 +274,14 @@ class AgentNodes:
             intent = "unstructured_rag"
         if intent in ("structured_sql", "hybrid_both") and not self.sql_tool.allowed_for(state["principal"]):
             intent = "unstructured_rag"  # no sales access: answer from documents or refuse
-        return {"intent": intent, "steps": ["route_intent"], "usage": usage}
+        update: dict[str, Any] = {"intent": intent, "steps": ["route_intent"], "usage": usage}
+        if intent == "hybrid_both":
+            # The SQL tool and the document search each get only the part they can answer.
+            for key in ("data_question", "document_question"):
+                value = str((data or {}).get(key) or "").strip()
+                if value:
+                    update[key] = value
+        return update
 
     # 3. retrieve_context ----------------------------------------------------------------------
     async def retrieve_context(self, state: AgentState) -> dict[str, Any]:
@@ -277,7 +292,10 @@ class AgentNodes:
         if intent in ("unstructured_rag", "hybrid_both"):
             async with self.sessions() as session:
                 merged: dict[str, ChildHit] = {}
-                for query in state.get("search_queries") or [state["standalone_question"]]:
+                queries = list(state.get("search_queries") or [state["standalone_question"]])
+                if intent == "hybrid_both" and state.get("document_question"):
+                    queries = [state["document_question"], *[q for q in queries if q != state["document_question"]]]
+                for query in queries[:5]:
                     for hit in await self.searcher.search_children(session, query, principal, limit=20):
                         known = merged.get(hit.child_id)
                         if known is None or hit.rrf_score > known.rrf_score:
@@ -290,7 +308,7 @@ class AgentNodes:
                     top = [h for h in top if (h.rerank_score or 0.0) >= self.settings.min_rerank_score]
                 contexts = await self.searcher.parents_for(session, top, principal, self.settings.context_parents)
         if intent in ("structured_sql", "hybrid_both"):
-            sql_result = await self.sql_tool.run(state["standalone_question"], principal)
+            sql_result = await self.sql_tool.run(state.get("data_question") or state["standalone_question"], principal)
         return {"contexts": contexts, "sql_result": sql_result, "steps": ["retrieve_context"]}
 
     # 4. grade_context -------------------------------------------------------------------------
@@ -310,7 +328,8 @@ class AgentNodes:
         relevant = {int(i) for i in data.get("relevant", []) if str(i).isdigit()}
         kept = [c for i, c in enumerate(contexts, start=1) if i in relevant]
         sql_index = len(contexts) + 1
-        keep_sql = sql if (sql is not None and sql.sql and not sql.error and sql_index in relevant) else None
+        sql_ok = sql is not None and bool(sql.sql) and not sql.error and bool(sql.rows)
+        keep_sql = sql if sql_ok and (sql_index in relevant or state.get("intent") != "unstructured_rag") else None
         sufficient = bool(data.get("sufficient")) and (kept or keep_sql is not None)
         missing = "" if sufficient else str(data.get("missing") or "the answer")
         return {
