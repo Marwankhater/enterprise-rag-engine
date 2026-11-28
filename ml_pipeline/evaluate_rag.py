@@ -304,7 +304,8 @@ def ragas_scores(rows: list[dict[str, Any]], settings: Settings, embedder: Embed
     )
     result = evaluate(
         dataset,
-        metrics=[Faithfulness(), LLMContextRecall(), ResponseRelevancy()],
+        # strictness=1: one generated question per answer, since some providers reject n > 1
+        metrics=[Faithfulness(), LLMContextRecall(), ResponseRelevancy(strictness=1)],
         llm=LangchainLLMWrapper(judge),
         embeddings=_LocalEmbeddings(embedder).wrapped,
         run_config=RunConfig(max_workers=int(os.environ.get("EVAL_WORKERS", "2")), timeout=180, max_retries=6),
@@ -327,7 +328,8 @@ def ragas_scores(rows: list[dict[str, Any]], settings: Settings, embedder: Embed
 def deterministic_scores(rows: list[dict[str, Any]]) -> dict[str, Any]:
     should_refuse = [r for r in rows if r["expect"] == "refuse"]
     should_answer = [r for r in rows if r["expect"] == "answer"]
-    sql_cases = [r for r in rows if r["sql_check"]]
+    sql_cases = [r for r in rows if r["sql_check"] and r["category"] != "hybrid"]
+    mixed_cases = [r for r in rows if r["sql_check"] and r["category"] == "hybrid"]
     leaks = [{"case": r["id"], "source": s} for r in rows for s in r["citations"] if s in r["forbidden"]]
     latencies = sorted(r["latency_s"] for r in rows)
     by_category: dict[str, dict[str, int]] = {}
@@ -345,8 +347,14 @@ def deterministic_scores(rows: list[dict[str, Any]]) -> dict[str, Any]:
             / max(sum(not r["refusal"] for r in should_answer), 1),
             3,
         ),
+        # data-only questions, and questions that need the data and a document together, scored apart
         "sql_accuracy": round(
             sum(sql_value_in_answer(r["answer"], r["sql_check"]["value"]) for r in sql_cases) / max(len(sql_cases), 1),
+            3,
+        ),
+        "mixed_accuracy": round(
+            sum(sql_value_in_answer(r["answer"], r["sql_check"]["value"]) for r in mixed_cases)
+            / max(len(mixed_cases), 1),
             3,
         ),
         "rbac_leaks": leaks,
@@ -403,6 +411,7 @@ def write_report(name: str, payload: dict[str, Any]) -> Path:
             "answer_rate",
             "citation_rate",
             "sql_accuracy",
+            "mixed_accuracy",
             "latency_p50_s",
             "latency_p95_s",
             "avg_tokens",
