@@ -166,8 +166,29 @@ Access-control leaks (a document the asker cannot read appearing in the top 30, 
 cases): **0**.
 
 Hybrid search finds the right section first more often than either retriever alone, and the
-reranker lifts it again and brings every reference passage into the top five. The end-to-end Ragas
-scores are produced by the `quality-gate` job once the repository has an `LLM_API_KEY` secret.
+reranker lifts it again and brings every reference passage into the top five.
+
+End to end, on the fixed 24-case sample of the `quality-gate` job
+([run](https://github.com/Marwankhater/enterprise-rag-engine/actions/runs/46200395659)), with
+`openai/gpt-oss-120b` answering and `openai/gpt-oss-20b` grading and verifying, both on Groq:
+
+| Metric | Value |
+|---|---|
+| Ragas faithfulness | **0.964** |
+| Ragas context recall | **0.929** |
+| Refusal accuracy (unanswerable and access-restricted cases) | **1.000** |
+| Answer rate on answerable cases | 0.778 |
+| Citation rate on answered cases | 1.000 |
+| SQL accuracy (expected value in the answer) | 0.600 |
+| Access-control leaks | **0** |
+| Latency p50 / p95 | 10.4 s / 30.2 s |
+
+By category, every single-hop, multi-hop, exact-term, SQL, unanswerable and access-restricted case
+behaved correctly. The weak spot is questions that need a document and the sales data together
+(0 of 2 answered), plus one Arabic and one follow-up question that were refused. Refusing is the
+designed failure mode: when the verifier cannot check an answer against its sources, the agent says
+so instead of guessing. Answer relevancy is not reported because the provider rejects the multiple
+completions Ragas asks for. Latency includes waiting on free-tier rate limits.
 
 ## Evaluation
 
