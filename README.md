@@ -251,7 +251,7 @@ stand in for, is what should move it.
 ```bash
 pip install -e ".[dev]"             # add ".[models]" for local embeddings and the reranker
 docker compose up -d postgres redis
-pytest                              # 131 tests; the database tests skip if PostgreSQL is not reachable
+pytest                              # 138 tests; the database tests skip if PostgreSQL is not reachable
 ruff check . && ruff format --check .
 ```
 
