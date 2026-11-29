@@ -233,6 +233,19 @@ documents, scores the base model on them, fine-tunes, scores again and saves bot
 to the model. The `train-reranker` workflow does all of this on a GitHub runner and uploads the
 model.
 
+First run ([run](https://github.com/Marwankhater/enterprise-rag-engine/actions/runs/46204883094)):
+138 synthetic training questions, 690 pairs, 2 epochs on CPU, no feedback yet.
+
+| Reranker | Golden set hit@1 | hit@5 | MRR@10 | Held-out synthetic MAP |
+|---|---|---|---|---|
+| `BAAI/bge-reranker-base` | 0.737 | **1.000** | 0.850 | **0.897** |
+| Fine-tuned | **0.789** | 0.974 | **0.872** | 0.884 |
+
+The fine-tuned model puts the right passage first more often, but drops one golden case out of the
+top five and scores slightly lower on the held-out documents. With 38 golden cases that is not a
+clear win, so the base model stays the default. Real feedback, which the synthetic questions only
+stand in for, is what should move it.
+
 ## Development
 
 ```bash
