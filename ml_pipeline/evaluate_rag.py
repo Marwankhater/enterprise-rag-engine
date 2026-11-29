@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import os
 import re
 import statistics
@@ -49,6 +50,9 @@ THRESHOLDS = {
     "faithfulness": float(os.environ.get("GATE_FAITHFULNESS", "0.85")),
     "context_recall": float(os.environ.get("GATE_CONTEXT_RECALL", "0.80")),
     "refusal_accuracy": float(os.environ.get("GATE_REFUSAL_ACCURACY", "0.85")),
+    # A run where the model provider failed (rate limits, outages) refuses nearly everything;
+    # that must not pass as a careful agent.
+    "answer_rate": float(os.environ.get("GATE_ANSWER_RATE", "0.60")),
     "rbac_leaks": 0,
 }
 
@@ -367,9 +371,13 @@ def deterministic_scores(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 def check_gate(scores: dict[str, Any]) -> list[str]:
     failures = []
-    for metric in ("faithfulness", "context_recall", "refusal_accuracy"):
-        if scores.get(metric, 0.0) < THRESHOLDS[metric]:
-            failures.append(f"{metric} {scores.get(metric, 0.0):.3f} < {THRESHOLDS[metric]:.2f}")
+    for metric in ("faithfulness", "context_recall", "refusal_accuracy", "answer_rate"):
+        value = scores.get(metric)
+        # NaN compares false with everything, so an unscored metric would slip through a plain `<`.
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            failures.append(f"{metric} could not be scored ({value})")
+        elif value < THRESHOLDS[metric]:
+            failures.append(f"{metric} {value:.3f} < {THRESHOLDS[metric]:.2f}")
     if scores["rbac_leaks"]:
         failures.append(f"{len(scores['rbac_leaks'])} access-control leak(s)")
     return failures
