@@ -169,26 +169,31 @@ Hybrid search finds the right section first more often than either retriever alo
 reranker lifts it again and brings every reference passage into the top five.
 
 End to end, on the fixed 24-case sample of the `quality-gate` job
-([run](https://github.com/Marwankhater/enterprise-rag-engine/actions/runs/46200395659)), with
+([run](https://github.com/Marwankhater/enterprise-rag-engine/actions/runs/46202697284)), with
 `openai/gpt-oss-120b` answering and `openai/gpt-oss-20b` grading and verifying, both on Groq:
 
 | Metric | Value |
 |---|---|
-| Ragas faithfulness | **0.964** |
-| Ragas context recall | **0.929** |
+| Ragas faithfulness | **0.933** |
+| Ragas context recall | **0.867** |
 | Refusal accuracy (unanswerable and access-restricted cases) | **1.000** |
-| Answer rate on answerable cases | 0.778 |
+| Answer rate on answerable cases | 0.833 |
 | Citation rate on answered cases | 1.000 |
-| SQL accuracy (expected value in the answer) | 0.600 |
+| Data questions with the right figure (SQL only, and SQL plus a document) | **5 of 5** |
 | Access-control leaks | **0** |
-| Latency p50 / p95 | 10.4 s / 30.2 s |
+| Latency p50 / p95 | 14.7 s / 31.4 s |
 
-By category, every single-hop, multi-hop, exact-term, SQL, unanswerable and access-restricted case
-behaved correctly. The weak spot is questions that need a document and the sales data together
-(0 of 2 answered), plus one Arabic and one follow-up question that were refused. Refusing is the
-designed failure mode: when the verifier cannot check an answer against its sources, the agent says
-so instead of guessing. Answer relevancy is not reported because the provider rejects the multiple
-completions Ragas asks for. Latency includes waiting on free-tier rate limits.
+Every single-hop, multi-hop, SQL, mixed (sales data plus a document), unanswerable and
+access-restricted case behaved correctly. Three answerable questions were refused: one exact-term
+lookup, one Arabic question and one follow-up. Refusing is the designed failure mode: when the
+verifier cannot check an answer against its sources, the agent says so instead of guessing.
+
+Mixed questions are split by the router: the SQL tool gets only the data part and the search gets
+only the document part. Before that change the same sample answered 0 of 2 mixed questions
+([run](https://github.com/Marwankhater/enterprise-rag-engine/actions/runs/46200395659)). Scores move a
+little between runs because the models answer differently each time: faithfulness was 0.933 and
+0.964 on the two runs, and context recall 0.867 and 0.929. Latency includes waiting on free-tier rate
+limits.
 
 ## Evaluation
 
