@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import concurrent.futures
 import json
 import math
 import os
@@ -254,6 +255,13 @@ async def run_agent_cases(
     return rows
 
 
+def _run_blocking(coro: Any) -> Any:
+    """Runs a coroutine from sync code, also when called inside a running event loop."""
+    # Ragas calls the sync embedding methods from its own event loop, where asyncio.run() is refused.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro).result()
+
+
 class _LocalEmbeddings:
     """Adapts the app's embedder to the interface Ragas expects for answer relevancy."""
 
@@ -264,10 +272,10 @@ class _LocalEmbeddings:
 
         class Wrapped(BaseRagasEmbeddings):
             def embed_query(self, text: str) -> list[float]:
-                return asyncio.run(outer.embed_query(text))
+                return _run_blocking(outer.embed_query(text))
 
             def embed_documents(self, texts: list[str]) -> list[list[float]]:
-                return asyncio.run(outer.embed_documents(texts))
+                return _run_blocking(outer.embed_documents(texts))
 
             async def aembed_query(self, text: str) -> list[float]:
                 return await outer.embed_query(text)
