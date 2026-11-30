@@ -169,31 +169,34 @@ Hybrid search finds the right section first more often than either retriever alo
 reranker lifts it again and brings every reference passage into the top five.
 
 End to end, on the fixed 24-case sample of the `quality-gate` job
-([run](https://github.com/Marwankhater/enterprise-rag-engine/actions/runs/46202697284)), with
+([run](https://github.com/Marwankhater/enterprise-rag-engine/actions/runs/46378980464)), with
 `openai/gpt-oss-120b` answering and `openai/gpt-oss-20b` grading and verifying, both on Groq:
 
 | Metric | Value |
 |---|---|
-| Ragas faithfulness | **0.933** |
-| Ragas context recall | **0.867** |
+| Ragas faithfulness | **0.964** |
+| Ragas context recall | **0.878** |
+| Ragas answer relevancy | 0.911 |
 | Refusal accuracy (unanswerable and access-restricted cases) | **1.000** |
 | Answer rate on answerable cases | 0.833 |
 | Citation rate on answered cases | 1.000 |
-| Data questions with the right figure (SQL only, and SQL plus a document) | **5 of 5** |
+| Data questions with the right figure (SQL only, and SQL plus a document) | **4 of 5** |
 | Access-control leaks | **0** |
-| Latency p50 / p95 | 14.7 s / 31.4 s |
+| Latency p50 / p95 | 10.7 s / 29.1 s |
 
-Every single-hop, multi-hop, SQL, mixed (sales data plus a document), unanswerable and
-access-restricted case behaved correctly. Three answerable questions were refused: one exact-term
-lookup, one Arabic question and one follow-up. Refusing is the designed failure mode: when the
-verifier cannot check an answer against its sources, the agent says so instead of guessing.
+Every single-hop, multi-hop, SQL, follow-up, unanswerable and access-restricted case behaved
+correctly. Three answerable questions were refused: one exact-term lookup (the draft cited no
+source), one Arabic question and one mixed question, where the verifier found no source for who
+approved a discount. Refusing is the designed failure mode: when the verifier cannot check an
+answer against its sources, the agent says so instead of guessing.
 
 Mixed questions are split by the router: the SQL tool gets only the data part and the search gets
 only the document part. Before that change the same sample answered 0 of 2 mixed questions
-([run](https://github.com/Marwankhater/enterprise-rag-engine/actions/runs/46200395659)). Scores move a
-little between runs because the models answer differently each time: faithfulness was 0.933 and
-0.964 on the two runs, and context recall 0.867 and 0.929. Latency includes waiting on free-tier rate
-limits.
+([run](https://github.com/Marwankhater/enterprise-rag-engine/actions/runs/46200395659)), after it 2 of 2
+([run](https://github.com/Marwankhater/enterprise-rag-engine/actions/runs/46202697284)) and 1 of 2 on
+the run above. Scores move between runs because the models answer differently each time:
+faithfulness was 0.964, 0.933, 0.944 and 0.964 on the last four valid runs, and context recall
+0.929, 0.867, 0.878 and 0.878. Latency includes waiting on free-tier rate limits.
 
 ## Evaluation
 
@@ -251,7 +254,7 @@ stand in for, is what should move it.
 ```bash
 pip install -e ".[dev]"             # add ".[models]" for local embeddings and the reranker
 docker compose up -d postgres redis
-pytest                              # 138 tests; the database tests skip if PostgreSQL is not reachable
+pytest                              # 140 tests; the database tests skip if PostgreSQL is not reachable
 ruff check . && ruff format --check .
 ```
 
