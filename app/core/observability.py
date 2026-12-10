@@ -25,6 +25,8 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
 from app.core.config import Settings
 
+MS_PER_SECOND = 1000
+
 request_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("request_id", default=None)
 principal_var: contextvars.ContextVar[str | None] = contextvars.ContextVar("principal", default=None)
 

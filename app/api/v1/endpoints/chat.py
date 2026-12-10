@@ -26,7 +26,7 @@ from sse_starlette.sse import EventSourceResponse
 from app.agents.state import AgentState, Message
 from app.api.v1.deps import Services, get_services
 from app.core.config import Principal
-from app.core.observability import request_id_var, span
+from app.core.observability import MS_PER_SECOND, request_id_var, span
 from app.core.security import rate_limited
 from app.db.models import AuditLog, ChatMessage
 
@@ -45,7 +45,6 @@ STEP_LABELS = {
 
 
 MAX_QUESTION_LENGTH = 2000
-MS_PER_SECOND = 1000
 
 
 class ChatRequest(BaseModel):

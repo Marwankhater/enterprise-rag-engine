@@ -17,12 +17,11 @@ from redis.asyncio import Redis
 from app.api.v1.deps import build_services
 from app.api.v1.router import api_router
 from app.core.config import get_settings
-from app.core.observability import configure_logging, configure_tracing, request_id_var
+from app.core.observability import MS_PER_SECOND, configure_logging, configure_tracing, request_id_var
 from app.core.security import RateLimiter
 from app.db import session as db
 
 log = logging.getLogger("app")
-MS_PER_SECOND = 1000
 
 
 @asynccontextmanager

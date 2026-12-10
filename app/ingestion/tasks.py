@@ -48,14 +48,13 @@ def _init_worker(**_: object) -> None:
     configure_tracing(settings)
 
 
-_worker_embedder: Embedder | None = None
+_worker_embedder_cache: dict[str, Embedder] = {}
 
 
 def worker_embedder() -> Embedder:
-    global _worker_embedder
-    if _worker_embedder is None:
-        _worker_embedder = build_embedder(settings)
-    return _worker_embedder
+    if "value" not in _worker_embedder_cache:
+        _worker_embedder_cache["value"] = build_embedder(settings)
+    return _worker_embedder_cache["value"]
 
 
 async def _record_result(
