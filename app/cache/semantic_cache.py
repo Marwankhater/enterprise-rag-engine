@@ -205,6 +205,7 @@ class SemanticCache:
                 await self.redis.expire(key, self.ttl)
         except Exception:
             log.warning("cache store failed", exc_info=True)
+            return
 
     async def invalidate(self) -> None:
         await self.redis.incr(EPOCH_KEY)

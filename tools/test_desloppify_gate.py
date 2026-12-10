@@ -2,12 +2,10 @@
 
 import collections
 import json
-import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-from desloppify_gate import compare, open_findings  # noqa: E402
+from desloppify_gate import compare, open_findings
 
 
 def state(*keys, status="open"):

@@ -26,7 +26,7 @@ from sse_starlette.sse import EventSourceResponse
 from app.agents.state import AgentState, Message
 from app.api.v1.deps import Services, get_services
 from app.core.config import Principal
-from app.core.observability import request_id_var, span
+from app.core.observability import MS_PER_SECOND, request_id_var, span
 from app.core.security import rate_limited
 from app.db.models import AuditLog, ChatMessage
 
@@ -44,8 +44,11 @@ STEP_LABELS = {
 }
 
 
+MAX_QUESTION_LENGTH = 2000
+
+
 class ChatRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
     session_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_\-]{8,100}$")
     stream: bool = True
 
@@ -135,7 +138,7 @@ async def run_chat(services: Services, principal: Principal, request: ChatReques
                 result = {
                     **hit.payload,
                     "cached": True,
-                    "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+                    "latency_ms": round((time.perf_counter() - started) * MS_PER_SECOND, 1),
                     "usage": {"input_tokens": 0, "output_tokens": 0},
                 }
                 for piece in _chunks(result["answer"]):
@@ -164,7 +167,7 @@ async def run_chat(services: Services, principal: Principal, request: ChatReques
         "intent": final.get("intent"),
         "refusal": final.get("refusal"),
         "cached": False,
-        "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+        "latency_ms": round((time.perf_counter() - started) * MS_PER_SECOND, 1),
         "usage": usage,
     }
     for piece in _chunks(result["answer"]):
@@ -192,7 +195,8 @@ async def chat(
         async for event, data in run_chat(services, principal, body):
             if event == "final":
                 final = data
-        assert final is not None
+        if final is None:
+            raise RuntimeError("run_chat ended without a final event")
         return ChatResponse(**final)
 
     async def events() -> AsyncIterator[dict[str, str]]:
