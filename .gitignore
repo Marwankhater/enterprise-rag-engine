@@ -10,3 +10,7 @@ models/
 ml_pipeline/output/
 reports/raw/
 examples/_large/
+
+# desloppify local state (the baseline it is checked against is committed)
+.desloppify/
+scorecard.png
