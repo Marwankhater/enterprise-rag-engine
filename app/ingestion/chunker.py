@@ -20,17 +20,23 @@ from app.ingestion.parser import Element, ParsedDocument
 
 log = logging.getLogger(__name__)
 
-_encoding_cache: dict[str, tiktoken.Encoding | None] = {}
+class _EncodingCache:
+    loaded = False
+    value: tiktoken.Encoding | None = None
+
+
+_encoding_cache = _EncodingCache()
 
 
 def _encoding() -> tiktoken.Encoding | None:
-    if "value" not in _encoding_cache:
+    if not _encoding_cache.loaded:
         try:
-            _encoding_cache["value"] = tiktoken.get_encoding("cl100k_base")
+            _encoding_cache.value = tiktoken.get_encoding("cl100k_base")
         except Exception:
-            _encoding_cache["value"] = None
+            _encoding_cache.value = None
             log.warning("BPE encoding unavailable, falling back to an approximate length estimate")
-    return _encoding_cache["value"]
+        _encoding_cache.loaded = True
+    return _encoding_cache.value
 
 
 _APPROX = re.compile(r"\w+|[^\w\s]", re.UNICODE)
