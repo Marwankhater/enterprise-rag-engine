@@ -129,6 +129,7 @@ async def _bump_cache_epoch() -> None:
         await redis.incr(CACHE_EPOCH_KEY)
     except Exception:
         log.exception("could not bump cache epoch")
+        return
     finally:
         await redis.aclose()
 

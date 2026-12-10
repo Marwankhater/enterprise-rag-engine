@@ -1,0 +1,1615 @@
+{
+  "version": 3,
+  "created": "2026-12-10T19:08:46+00:00",
+  "last_scan": "2026-12-10T19:08:50+00:00",
+  "scan_count": 1,
+  "overall_score": 22.5,
+  "objective_score": 89.9,
+  "strict_score": 22.5,
+  "verified_strict_score": 89.9,
+  "stats": {
+    "total": 28,
+    "auto_resolved": 0,
+    "deferred": 0,
+    "false_positive": 0,
+    "fixed": 0,
+    "open": 28,
+    "triaged_out": 0,
+    "wontfix": 0,
+    "by_tier": {
+      "2": {
+        "auto_resolved": 0,
+        "deferred": 0,
+        "false_positive": 0,
+        "fixed": 0,
+        "open": 3,
+        "triaged_out": 0,
+        "wontfix": 0
+      },
+      "3": {
+        "auto_resolved": 0,
+        "deferred": 0,
+        "false_positive": 0,
+        "fixed": 0,
+        "open": 25,
+        "triaged_out": 0,
+        "wontfix": 0
+      }
+    }
+  },
+  "work_items": {
+    "structural::app/agents/nodes.py": {
+      "id": "structural::app/agents/nodes.py",
+      "detector": "structural",
+      "file": "app/agents/nodes.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "Large file: complexity score 72",
+      "detail": {
+        "complexity_score": 72,
+        "complexity_signals": [
+          "nesting depth 28"
+        ],
+        "loc": 432
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:46+00:00",
+      "last_seen": "2026-12-10T19:08:46+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "structural::app/retrieval/sql_tool.py": {
+      "id": "structural::app/retrieval/sql_tool.py",
+      "detector": "structural",
+      "file": "app/retrieval/sql_tool.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "Large file: complexity score 60",
+      "detail": {
+        "complexity_score": 60,
+        "complexity_signals": [
+          "nesting depth 24"
+        ],
+        "loc": 239
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:46+00:00",
+      "last_seen": "2026-12-10T19:08:46+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "orphaned::ml_pipeline/train_reranker.py": {
+      "id": "orphaned::ml_pipeline/train_reranker.py",
+      "detector": "orphaned",
+      "file": "ml_pipeline/train_reranker.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "Orphaned file (259 LOC): zero importers, not an entry point",
+      "detail": {
+        "loc": 259
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:47+00:00",
+      "last_seen": "2026-12-10T19:08:47+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "orphaned::tools/desloppify_gate.py": {
+      "id": "orphaned::tools/desloppify_gate.py",
+      "detector": "orphaned",
+      "file": "tools/desloppify_gate.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "Orphaned file (80 LOC): zero importers, not an entry point",
+      "detail": {
+        "loc": 80
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:47+00:00",
+      "last_seen": "2026-12-10T19:08:47+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "test_coverage::scripts/ingest_examples.py::untested_module": {
+      "id": "test_coverage::scripts/ingest_examples.py::untested_module",
+      "detector": "test_coverage",
+      "file": "scripts/ingest_examples.py",
+      "tier": 3,
+      "confidence": "high",
+      "summary": "Untested module (53 LOC, 0 importers)",
+      "detail": {
+        "kind": "untested_module",
+        "loc": 53,
+        "importer_count": 0,
+        "loc_weight": 7.280109889280518
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:48+00:00",
+      "last_seen": "2026-12-10T19:08:48+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "script",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "test_coverage::ml_pipeline/train_reranker.py::untested_module": {
+      "id": "test_coverage::ml_pipeline/train_reranker.py::untested_module",
+      "detector": "test_coverage",
+      "file": "ml_pipeline/train_reranker.py",
+      "tier": 3,
+      "confidence": "high",
+      "summary": "Untested module (259 LOC, 0 importers)",
+      "detail": {
+        "kind": "untested_module",
+        "loc": 259,
+        "importer_count": 0,
+        "loc_weight": 16.09347693943108
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:48+00:00",
+      "last_seen": "2026-12-10T19:08:48+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "test_coverage::app/api/v1/endpoints/chat.py::transitive_only": {
+      "id": "test_coverage::app/api/v1/endpoints/chat.py::transitive_only",
+      "detector": "test_coverage",
+      "file": "app/api/v1/endpoints/chat.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "No direct tests (235 LOC, 1 importers) \u2014 covered only via imports from tested modules",
+      "detail": {
+        "kind": "transitive_only",
+        "loc": 235,
+        "importer_count": 1,
+        "loc_weight": 15.329709716755891
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:48+00:00",
+      "last_seen": "2026-12-10T19:08:48+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "test_coverage::app/core/observability.py::transitive_only": {
+      "id": "test_coverage::app/core/observability.py::transitive_only",
+      "detector": "test_coverage",
+      "file": "app/core/observability.py",
+      "tier": 2,
+      "confidence": "medium",
+      "summary": "No direct tests (121 LOC, 15 importers) \u2014 covered only via imports from tested modules",
+      "detail": {
+        "kind": "transitive_only",
+        "loc": 121,
+        "importer_count": 15,
+        "loc_weight": 11.0
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:48+00:00",
+      "last_seen": "2026-12-10T19:08:48+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "test_coverage::app/api/v1/endpoints/ingest.py::transitive_only": {
+      "id": "test_coverage::app/api/v1/endpoints/ingest.py::transitive_only",
+      "detector": "test_coverage",
+      "file": "app/api/v1/endpoints/ingest.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "No direct tests (152 LOC, 1 importers) \u2014 covered only via imports from tested modules",
+      "detail": {
+        "kind": "transitive_only",
+        "loc": 152,
+        "importer_count": 1,
+        "loc_weight": 12.328828005937952
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:48+00:00",
+      "last_seen": "2026-12-10T19:08:48+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "test_coverage::app/ingestion/tasks.py::transitive_only": {
+      "id": "test_coverage::app/ingestion/tasks.py::transitive_only",
+      "detector": "test_coverage",
+      "file": "app/ingestion/tasks.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "No direct tests (141 LOC, 1 importers) \u2014 covered only via imports from tested modules",
+      "detail": {
+        "kind": "transitive_only",
+        "loc": 141,
+        "importer_count": 1,
+        "loc_weight": 11.874342087037917
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:48+00:00",
+      "last_seen": "2026-12-10T19:08:48+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "test_coverage::app/api/v1/endpoints/feedback.py::transitive_only": {
+      "id": "test_coverage::app/api/v1/endpoints/feedback.py::transitive_only",
+      "detector": "test_coverage",
+      "file": "app/api/v1/endpoints/feedback.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "No direct tests (58 LOC, 1 importers) \u2014 covered only via imports from tested modules",
+      "detail": {
+        "kind": "transitive_only",
+        "loc": 58,
+        "importer_count": 1,
+        "loc_weight": 7.615773105863909
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:48+00:00",
+      "last_seen": "2026-12-10T19:08:48+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "signature::app/agents/llm.py::signature_variance::chat": {
+      "id": "signature::app/agents/llm.py::signature_variance::chat",
+      "detector": "signature",
+      "file": "app/agents/llm.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "'chat' has 2 different signatures across 3 files",
+      "detail": {},
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:48+00:00",
+      "last_seen": "2026-12-10T19:08:48+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/cache/semantic_cache.py::swallowed_error": {
+      "id": "smells::app/cache/semantic_cache.py::swallowed_error",
+      "detector": "smells",
+      "file": "app/cache/semantic_cache.py",
+      "tier": 2,
+      "confidence": "medium",
+      "summary": "1x Catch block that only logs (swallowed error)",
+      "detail": {
+        "smell_id": "swallowed_error",
+        "severity": "high",
+        "count": 1,
+        "lines": [
+          206
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/ingestion/tasks.py::swallowed_error": {
+      "id": "smells::app/ingestion/tasks.py::swallowed_error",
+      "detector": "smells",
+      "file": "app/ingestion/tasks.py",
+      "tier": 2,
+      "confidence": "medium",
+      "summary": "1x Catch block that only logs (swallowed error)",
+      "detail": {
+        "smell_id": "swallowed_error",
+        "severity": "high",
+        "count": 1,
+        "lines": [
+          130
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/agents/nodes.py::high_cyclomatic_complexity": {
+      "id": "smells::app/agents/nodes.py::high_cyclomatic_complexity",
+      "detector": "smells",
+      "file": "app/agents/nodes.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "3x High cyclomatic complexity (>12 decision points)",
+      "detail": {
+        "smell_id": "high_cyclomatic_complexity",
+        "severity": "medium",
+        "count": 3,
+        "lines": [
+          227,
+          283,
+          311
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/ingestion/chunker.py::high_cyclomatic_complexity": {
+      "id": "smells::app/ingestion/chunker.py::high_cyclomatic_complexity",
+      "detector": "smells",
+      "file": "app/ingestion/chunker.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "1x High cyclomatic complexity (>12 decision points)",
+      "detail": {
+        "smell_id": "high_cyclomatic_complexity",
+        "severity": "medium",
+        "count": 1,
+        "lines": [
+          174
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/ingestion/parser.py::high_cyclomatic_complexity": {
+      "id": "smells::app/ingestion/parser.py::high_cyclomatic_complexity",
+      "detector": "smells",
+      "file": "app/ingestion/parser.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "1x High cyclomatic complexity (>12 decision points)",
+      "detail": {
+        "smell_id": "high_cyclomatic_complexity",
+        "severity": "medium",
+        "count": 1,
+        "lines": [
+          78
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/retrieval/sql_tool.py::high_cyclomatic_complexity": {
+      "id": "smells::app/retrieval/sql_tool.py::high_cyclomatic_complexity",
+      "detector": "smells",
+      "file": "app/retrieval/sql_tool.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "1x High cyclomatic complexity (>12 decision points)",
+      "detail": {
+        "smell_id": "high_cyclomatic_complexity",
+        "severity": "medium",
+        "count": 1,
+        "lines": [
+          88
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::ml_pipeline/evaluate_rag.py::high_cyclomatic_complexity": {
+      "id": "smells::ml_pipeline/evaluate_rag.py::high_cyclomatic_complexity",
+      "detector": "smells",
+      "file": "ml_pipeline/evaluate_rag.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "1x High cyclomatic complexity (>12 decision points)",
+      "detail": {
+        "smell_id": "high_cyclomatic_complexity",
+        "severity": "medium",
+        "count": 1,
+        "lines": [
+          125
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/agents/llm.py::optional_param_sprawl": {
+      "id": "smells::app/agents/llm.py::optional_param_sprawl",
+      "detector": "smells",
+      "file": "app/agents/llm.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "2x Too many optional params \u2014 consider a config object",
+      "detail": {
+        "smell_id": "optional_param_sprawl",
+        "severity": "medium",
+        "count": 2,
+        "lines": [
+          49,
+          93
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/core/config.py::hardcoded_url": {
+      "id": "smells::app/core/config.py::hardcoded_url",
+      "detector": "smells",
+      "file": "app/core/config.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "1x Hardcoded URL in source code",
+      "detail": {
+        "smell_id": "hardcoded_url",
+        "severity": "medium",
+        "count": 1,
+        "lines": [
+          65
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "config",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::ml_pipeline/evaluate_rag.py::inline_class": {
+      "id": "smells::ml_pipeline/evaluate_rag.py::inline_class",
+      "detector": "smells",
+      "file": "ml_pipeline/evaluate_rag.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "1x Class defined inside a function",
+      "detail": {
+        "smell_id": "inline_class",
+        "severity": "medium",
+        "count": 1,
+        "lines": [
+          269
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::ml_pipeline/evaluate_rag.py::nested_closure": {
+      "id": "smells::ml_pipeline/evaluate_rag.py::nested_closure",
+      "detector": "smells",
+      "file": "ml_pipeline/evaluate_rag.py",
+      "tier": 3,
+      "confidence": "medium",
+      "summary": "1x Deeply nested inner functions \u2014 extract to module level",
+      "detail": {
+        "smell_id": "nested_closure",
+        "severity": "medium",
+        "count": 1,
+        "lines": [
+          264
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/retrieval/embeddings.py::deferred_import": {
+      "id": "smells::app/retrieval/embeddings.py::deferred_import",
+      "detector": "smells",
+      "file": "app/retrieval/embeddings.py",
+      "tier": 3,
+      "confidence": "low",
+      "summary": "1x Function-level import (possible circular import workaround)",
+      "detail": {
+        "smell_id": "deferred_import",
+        "severity": "low",
+        "count": 1,
+        "lines": [
+          34
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/retrieval/reranker.py::deferred_import": {
+      "id": "smells::app/retrieval/reranker.py::deferred_import",
+      "detector": "smells",
+      "file": "app/retrieval/reranker.py",
+      "tier": 3,
+      "confidence": "low",
+      "summary": "1x Function-level import (possible circular import workaround)",
+      "detail": {
+        "smell_id": "deferred_import",
+        "severity": "low",
+        "count": 1,
+        "lines": [
+          29
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::ml_pipeline/evaluate_rag.py::deferred_import": {
+      "id": "smells::ml_pipeline/evaluate_rag.py::deferred_import",
+      "detector": "smells",
+      "file": "ml_pipeline/evaluate_rag.py",
+      "tier": 3,
+      "confidence": "low",
+      "summary": "2x Function-level import (possible circular import workaround)",
+      "detail": {
+        "smell_id": "deferred_import",
+        "severity": "low",
+        "count": 2,
+        "lines": [
+          265,
+          286
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::ml_pipeline/train_reranker.py::deferred_import": {
+      "id": "smells::ml_pipeline/train_reranker.py::deferred_import",
+      "detector": "smells",
+      "file": "ml_pipeline/train_reranker.py",
+      "tier": 3,
+      "confidence": "low",
+      "summary": "1x Function-level import (possible circular import workaround)",
+      "detail": {
+        "smell_id": "deferred_import",
+        "severity": "low",
+        "count": 1,
+        "lines": [
+          177
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    },
+    "smells::app/api/v1/endpoints/ingest.py::magic_number": {
+      "id": "smells::app/api/v1/endpoints/ingest.py::magic_number",
+      "detector": "smells",
+      "file": "app/api/v1/endpoints/ingest.py",
+      "tier": 3,
+      "confidence": "low",
+      "summary": "1x Magic numbers (>1000 in logic)",
+      "detail": {
+        "smell_id": "magic_number",
+        "severity": "low",
+        "count": 1,
+        "lines": [
+          24
+        ]
+      },
+      "status": "open",
+      "note": null,
+      "first_seen": "2026-12-10T19:08:49+00:00",
+      "last_seen": "2026-12-10T19:08:49+00:00",
+      "resolved_at": null,
+      "reopen_count": 0,
+      "work_item_kind": "mechanical_defect",
+      "issue_kind": "mechanical_defect",
+      "origin": "scan",
+      "lang": "python",
+      "zone": "production",
+      "suppressed": false,
+      "suppressed_at": null,
+      "suppression_pattern": null
+    }
+  },
+  "scan_coverage": {
+    "python": {
+      "status": "full",
+      "confidence": 1.0,
+      "detectors": {
+        "security": {
+          "detector": "security",
+          "status": "full",
+          "confidence": 1.0,
+          "summary": "Security coverage complete for enabled detectors.",
+          "impact": "",
+          "remediation": "",
+          "tool": "",
+          "reason": ""
+        }
+      },
+      "warnings": [],
+      "updated_at": "2026-12-10T19:08:50+00:00"
+    }
+  },
+  "score_confidence": {
+    "status": "full",
+    "confidence": 1.0,
+    "detectors": [],
+    "dimensions": []
+  },
+  "scan_metadata": {
+    "source": "scan"
+  },
+  "subjective_integrity": {
+    "status": "pass",
+    "target_score": 85.0,
+    "matched_count": 0,
+    "matched_dimensions": [],
+    "reset_dimensions": []
+  },
+  "subjective_assessments": {},
+  "scan_history": [
+    {
+      "timestamp": "2026-12-10T19:08:50+00:00",
+      "lang": "python",
+      "strict_score": 22.5,
+      "verified_strict_score": 89.9,
+      "objective_score": 89.9,
+      "overall_score": 22.5,
+      "open": 28,
+      "diff_new": 28,
+      "diff_resolved": 0,
+      "ignored": 0,
+      "raw_issues": 28,
+      "suppressed_pct": 0.0,
+      "ignore_patterns": 0,
+      "subjective_integrity": {
+        "status": "pass",
+        "matched_count": 0,
+        "reset_count": 0,
+        "target_score": 85.0
+      },
+      "score_confidence": {
+        "status": "full",
+        "confidence": 1.0,
+        "detector_count": 0,
+        "dimension_count": 0
+      },
+      "dimension_scores": {
+        "Code quality": {
+          "score": 97.1,
+          "strict": 97.1
+        },
+        "Security": {
+          "score": 100.0,
+          "strict": 100.0
+        },
+        "File health": {
+          "score": 96.7,
+          "strict": 96.7
+        },
+        "Test health": {
+          "score": 74.6,
+          "strict": 74.6
+        },
+        "Abstraction fit": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "AI generated debt": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "API coherence": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Auth consistency": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Contracts": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Convention drift": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Cross-module arch": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Dep health": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Design coherence": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Error consistency": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "High elegance": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Stale migration": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Init coupling": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Logic clarity": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Low elegance": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Mid elegance": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Naming quality": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Structure nav": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Test strategy": {
+          "score": 0.0,
+          "strict": 0.0
+        },
+        "Type safety": {
+          "score": 0.0,
+          "strict": 0.0
+        }
+      }
+    }
+  ],
+  "review_cache": {
+    "detectors": {
+      "security": {
+        "version": 1,
+        "fingerprint": "248de5e8c6361d05cf2a0004ad1a3c4fe5f425a4",
+        "entries": [],
+        "files_scanned": 60,
+        "coverage": null
+      }
+    }
+  },
+  "lang_capabilities": {
+    "python": {
+      "fixers": [],
+      "typecheck_cmd": ""
+    }
+  },
+  "zone_distribution": {
+    "production": 39,
+    "config": 1,
+    "generated": 3,
+    "script": 3,
+    "test": 14
+  },
+  "tool_hash": "2ead5ae7d4e6",
+  "scan_path": ".",
+  "scan_completeness": {
+    "python": "fast"
+  },
+  "potentials": {
+    "python": {
+      "unused": 42,
+      "structural": 42,
+      "flat_dirs": 16,
+      "props": 0,
+      "responsibility_cohesion": 0,
+      "single_use": 0,
+      "cycles": 42,
+      "orphaned": 42,
+      "facade": 42,
+      "coupling": 0,
+      "uncalled_functions": 1,
+      "test_coverage": 321,
+      "signature": 1,
+      "smells": 42,
+      "global_mutable_config": 42,
+      "security": 60,
+      "private_imports": 42,
+      "dict_keys": 42,
+      "unused_enums": 42,
+      "stale_wontfix": 0
+    }
+  },
+  "codebase_metrics": {
+    "python": {
+      "total_files": 60,
+      "total_loc": 6139,
+      "total_directories": 16
+    }
+  },
+  "dimension_scores": {
+    "Code quality": {
+      "score": 97.1,
+      "strict": 97.1,
+      "verified_strict_score": 97.1,
+      "checks": 310,
+      "failing": 17,
+      "tier": 3,
+      "detectors": {
+        "unused": {
+          "potential": 42,
+          "pass_rate": 1.0,
+          "failing": 0,
+          "weighted_failures": 0.0
+        },
+        "smells": {
+          "potential": 42,
+          "pass_rate": 0.819047619047619,
+          "failing": 15,
+          "weighted_failures": 7.6
+        },
+        "orphaned": {
+          "potential": 42,
+          "pass_rate": 0.9666666666666667,
+          "failing": 2,
+          "weighted_failures": 1.4
+        },
+        "flat_dirs": {
+          "potential": 16,
+          "pass_rate": 1.0,
+          "failing": 0,
+          "weighted_failures": 0.0
+        },
+        "facade": {
+          "potential": 42,
+          "pass_rate": 1.0,
+          "failing": 0,
+          "weighted_failures": 0.0
+        },
+        "dict_keys": {
+          "potential": 42,
+          "pass_rate": 1.0,
+          "failing": 0,
+          "weighted_failures": 0.0
+        },
+        "global_mutable_config": {
+          "potential": 42,
+          "pass_rate": 1.0,
+          "failing": 0,
+          "weighted_failures": 0.0
+        },
+        "private_imports": {
+          "potential": 42,
+          "pass_rate": 1.0,
+          "failing": 0,
+          "weighted_failures": 0.0
+        }
+      }
+    },
+    "Security": {
+      "score": 100.0,
+      "strict": 100.0,
+      "verified_strict_score": 100.0,
+      "checks": 102,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "cycles": {
+          "potential": 42,
+          "pass_rate": 1.0,
+          "failing": 0,
+          "weighted_failures": 0.0
+        },
+        "security": {
+          "potential": 60,
+          "pass_rate": 1.0,
+          "failing": 0,
+          "weighted_failures": 0.0
+        }
+      }
+    },
+    "File health": {
+      "score": 96.7,
+      "strict": 96.7,
+      "verified_strict_score": 96.7,
+      "checks": 42,
+      "failing": 2,
+      "tier": 3,
+      "detectors": {
+        "structural": {
+          "potential": 42,
+          "pass_rate": 0.9666666666666667,
+          "failing": 2,
+          "weighted_failures": 1.4
+        }
+      }
+    },
+    "Test health": {
+      "score": 74.6,
+      "strict": 74.6,
+      "verified_strict_score": 74.6,
+      "checks": 321,
+      "failing": 7,
+      "tier": 4,
+      "detectors": {
+        "test_coverage": {
+          "potential": 321,
+          "pass_rate": 0.7460366363105692,
+          "failing": 7,
+          "weighted_failures": 81.52223974430727
+        }
+      }
+    },
+    "Abstraction fit": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "abstraction_fitness",
+          "configured_weight": 8.0,
+          "components": []
+        }
+      }
+    },
+    "AI generated debt": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "ai_generated_debt",
+          "configured_weight": 1.0,
+          "components": []
+        }
+      }
+    },
+    "API coherence": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "api_surface_coherence",
+          "configured_weight": 1.0,
+          "components": []
+        }
+      }
+    },
+    "Auth consistency": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "authorization_consistency",
+          "configured_weight": 1.0,
+          "components": []
+        }
+      }
+    },
+    "Contracts": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "contract_coherence",
+          "configured_weight": 12.0,
+          "components": []
+        }
+      }
+    },
+    "Convention drift": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "convention_outlier",
+          "configured_weight": 1.0,
+          "components": []
+        }
+      }
+    },
+    "Cross-module arch": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "cross_module_architecture",
+          "configured_weight": 1.0,
+          "components": []
+        }
+      }
+    },
+    "Dep health": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "dependency_health",
+          "configured_weight": 1.0,
+          "components": []
+        }
+      }
+    },
+    "Design coherence": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "design_coherence",
+          "configured_weight": 10.0,
+          "components": []
+        }
+      }
+    },
+    "Error consistency": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "error_consistency",
+          "configured_weight": 3.0,
+          "components": []
+        }
+      }
+    },
+    "High elegance": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "high_level_elegance",
+          "configured_weight": 22.0,
+          "components": []
+        }
+      }
+    },
+    "Stale migration": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "incomplete_migration",
+          "configured_weight": 1.0,
+          "components": []
+        }
+      }
+    },
+    "Init coupling": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "initialization_coupling",
+          "configured_weight": 1.0,
+          "components": []
+        }
+      }
+    },
+    "Logic clarity": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "logic_clarity",
+          "configured_weight": 6.0,
+          "components": []
+        }
+      }
+    },
+    "Low elegance": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "low_level_elegance",
+          "configured_weight": 12.0,
+          "components": []
+        }
+      }
+    },
+    "Mid elegance": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "mid_level_elegance",
+          "configured_weight": 22.0,
+          "components": []
+        }
+      }
+    },
+    "Naming quality": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "naming_quality",
+          "configured_weight": 2.0,
+          "components": []
+        }
+      }
+    },
+    "Structure nav": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "package_organization",
+          "configured_weight": 5.0,
+          "components": []
+        }
+      }
+    },
+    "Test strategy": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "test_strategy",
+          "configured_weight": 1.0,
+          "components": []
+        }
+      }
+    },
+    "Type safety": {
+      "score": 0.0,
+      "strict": 0.0,
+      "verified_strict_score": 0.0,
+      "checks": 10,
+      "failing": 0,
+      "tier": 4,
+      "detectors": {
+        "subjective_assessment": {
+          "potential": 10,
+          "pass_rate": 0.0,
+          "failing": 0,
+          "weighted_failures": 10.0,
+          "assessment_score": 0.0,
+          "placeholder": true,
+          "dimension_key": "type_safety",
+          "configured_weight": 12.0,
+          "components": []
+        }
+      }
+    }
+  },
+  "reminder_history": {
+    "zone_classification": 1,
+    "report_scores": 1
+  }
+}

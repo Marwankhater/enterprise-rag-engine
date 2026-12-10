@@ -21,7 +21,8 @@ from app.ingestion.tasks import process_ingest_job, run_job
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 
 LevelName = Literal["public", "internal", "confidential", "restricted"]
-BYTES_PER_MB = 1024 * 1024
+_KB = 1024
+BYTES_PER_MB = _KB * _KB
 
 
 class JobOut(BaseModel):
