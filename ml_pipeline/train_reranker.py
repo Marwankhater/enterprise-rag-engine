@@ -25,16 +25,20 @@ import asyncio
 import json
 import random
 import re
-from pathlib import Path
 from typing import Any
 
+from sqlalchemy import text
+
+from app.agents.llm import LLMError, OpenAICompatibleLLM
 from app.core.config import AccessLevel, Principal, get_settings
 from app.core.observability import configure_logging
+from app.db.session import dispose, get_sessionmaker
+from app.retrieval.embeddings import build_embedder
+from app.retrieval.hybrid_search import HybridSearcher
+from ml_pipeline._paths import GOLDEN, ROOT, atomic_write_text
 
-ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "ml_pipeline" / "output"
 DATA = OUTPUT / "reranker_triplets.jsonl"
-GOLDEN = ROOT / "tests" / "golden_dataset.json"
 # Reads everything: training data is built offline by an operator, never served to users.
 OPERATOR = Principal(
     name="trainer", departments=frozenset({"finance", "hr", "engineering", "sales"}), clearance=AccessLevel.RESTRICTED
@@ -54,13 +58,6 @@ def _normalise(text: str) -> str:
 
 
 async def build_data(questions_per_chunk: int, negatives: int, limit: int | None) -> int:
-    from sqlalchemy import text
-
-    from app.agents.llm import LLMError, OpenAICompatibleLLM
-    from app.db.session import dispose, get_sessionmaker
-    from app.retrieval.embeddings import build_embedder
-    from app.retrieval.hybrid_search import HybridSearcher
-
     settings = get_settings()
     llm = OpenAICompatibleLLM(settings)
     searcher = HybridSearcher(build_embedder(settings), settings)
@@ -126,8 +123,6 @@ async def build_data(questions_per_chunk: int, negatives: int, limit: int | None
 
 async def _feedback_rows(session: Any, out: Any) -> int:
     """Rated answers become extra training queries, grouped by their document."""
-    from sqlalchemy import text
-
     rows = (
         await session.execute(
             text("""
@@ -171,7 +166,7 @@ async def _feedback_rows(session: Any, out: Any) -> int:
 
 def split_by_group(rows: list[dict[str, Any]], eval_share: float, seed: int) -> tuple[list[dict], list[dict]]:
     groups = sorted({r["group"] for r in rows})
-    random.Random(seed).shuffle(groups)
+    random.Random(seed).shuffle(groups)  # nosec B311 - deterministic split, not crypto
     held_out = set(groups[: max(1, round(len(groups) * eval_share))])
     train = [r for r in rows if r["group"] not in held_out]
     evaluation = [r for r in rows if r["group"] in held_out and r["positive"] and r["negative"]]
@@ -191,7 +186,7 @@ def train(base_model: str, epochs: int, batch_size: int, lr: float, eval_share: 
     train_rows, eval_rows = split_by_group(rows, eval_share, seed)
     pairs = [(r["query"], p, 1.0) for r in train_rows for p in r["positive"]]
     pairs += [(r["query"], n, 0.0) for r in train_rows for n in r["negative"]]
-    random.Random(seed).shuffle(pairs)
+    random.Random(seed).shuffle(pairs)  # nosec B311 - deterministic shuffle, not crypto
     positives = sum(1 for p in pairs if p[2] == 1.0)
     train_set = Dataset.from_dict(
         {"query": [p[0] for p in pairs], "passage": [p[1] for p in pairs], "label": [p[2] for p in pairs]}
@@ -234,7 +229,7 @@ def train(base_model: str, epochs: int, batch_size: int, lr: float, eval_share: 
         "before": {k: round(v, 4) for k, v in before.items()},
         "after": {k: round(v, 4) for k, v in after.items()},
     }
-    (out_dir / "training_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    atomic_write_text(out_dir / "training_metrics.json", json.dumps(metrics, indent=2))
     return metrics
 
 

@@ -21,6 +21,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 import psycopg
+from psycopg import sql
 
 DEFAULT_URL = "postgresql://rag:rag@localhost:5432/rag"
 SEED = 42
@@ -159,6 +160,22 @@ def line_price(sku: str, billing: str, discount: Decimal = Decimal(0)) -> Decima
     return money(price)
 
 
+def _addon_lines(rng: random.Random, c: Customer) -> list[tuple[str, int, Decimal]]:
+    """Randomly add optional line items on top of a customer's plan line."""
+    addons: list[tuple[str, int, Decimal]] = []
+    if rng.random() < 0.30:
+        addons.append(("ADDON-STORAGE-100GB", rng.randint(1, 5), line_price("ADDON-STORAGE-100GB", c.billing)))
+    if c.plan == "Pro" and rng.random() < 0.15:
+        addons.append(("ADDON-SSO", c.seats, line_price("ADDON-SSO", c.billing)))
+    if c.plan == "Pro" and rng.random() < 0.10:
+        addons.append(("ADDON-PREMIUM-SUPPORT", 1, line_price("ADDON-PREMIUM-SUPPORT", c.billing)))
+    if c.plan == "Enterprise" and rng.random() < 0.25:
+        addons.append(("ADDON-AUDIT-LOG", 1, line_price("ADDON-AUDIT-LOG", c.billing)))
+    if c.plan != "Starter" and rng.random() < 0.04:
+        addons.append(("SVC-ONBOARDING", 1, line_price("SVC-ONBOARDING", c.billing)))
+    return addons
+
+
 def make_orders(rng: random.Random, customers: list[Customer]) -> tuple[list[tuple], list[tuple]]:
     orders: list[tuple] = []
     items: list[tuple] = []
@@ -169,19 +186,8 @@ def make_orders(rng: random.Random, customers: list[Customer]) -> tuple[list[tup
         roll = rng.random()
         status = "refunded" if roll < 0.05 else "cancelled" if roll < 0.08 else "paid"
 
-        lines: list[tuple[str, int, Decimal]] = []
         plan_sku = {"Starter": "PLAN-STARTER", "Pro": "PLAN-PRO", "Enterprise": "PLAN-ENTERPRISE"}[c.plan]
-        lines.append((plan_sku, c.seats, line_price(plan_sku, c.billing, c.discount)))
-        if rng.random() < 0.30:
-            lines.append(("ADDON-STORAGE-100GB", rng.randint(1, 5), line_price("ADDON-STORAGE-100GB", c.billing)))
-        if c.plan == "Pro" and rng.random() < 0.15:
-            lines.append(("ADDON-SSO", c.seats, line_price("ADDON-SSO", c.billing)))
-        if c.plan == "Pro" and rng.random() < 0.10:
-            lines.append(("ADDON-PREMIUM-SUPPORT", 1, line_price("ADDON-PREMIUM-SUPPORT", c.billing)))
-        if c.plan == "Enterprise" and rng.random() < 0.25:
-            lines.append(("ADDON-AUDIT-LOG", 1, line_price("ADDON-AUDIT-LOG", c.billing)))
-        if c.plan != "Starter" and rng.random() < 0.04:
-            lines.append(("SVC-ONBOARDING", 1, line_price("SVC-ONBOARDING", c.billing)))
+        lines = [(plan_sku, c.seats, line_price(plan_sku, c.billing, c.discount)), *_addon_lines(rng, c)]
 
         total = money(sum((price * qty for _sku, qty, price in lines), Decimal(0)))
         orders.append((order_id, c.id, order_date, c.billing, status, total))
@@ -190,7 +196,7 @@ def make_orders(rng: random.Random, customers: list[Customer]) -> tuple[list[tup
 
 
 def seed(url: str | None = None) -> dict[str, int]:
-    rng = random.Random(SEED)
+    rng = random.Random(SEED)  # nosec B311 - deterministic sample data, not crypto
     customers = make_customers(rng)
     orders, items = make_orders(rng, customers)
     with psycopg.connect(url or database_url()) as conn, conn.cursor() as cur:
@@ -216,8 +222,10 @@ def seed(url: str | None = None) -> dict[str, int]:
         )
         for table in ("products", "customers", "orders", "order_items"):
             cur.execute(
-                f"select setval(pg_get_serial_sequence('sales.{table}', 'id'), "
-                f"(select coalesce(max(id), 1) from sales.{table}))"
+                sql.SQL(
+                    "select setval(pg_get_serial_sequence(%s, 'id'), (select coalesce(max(id), 1) from {table}))"
+                ).format(table=sql.Identifier("sales", table)),
+                (f"sales.{table}",),
             )
     return {"products": len(PRODUCTS), "customers": len(customers), "orders": len(orders), "order_items": len(items)}
 

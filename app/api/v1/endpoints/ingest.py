@@ -16,10 +16,12 @@ from app.core.observability import request_id_var
 from app.core.security import rate_limited, require_ingest
 from app.db.models import AuditLog, IngestJob
 from app.ingestion.parser import SUPPORTED
+from app.ingestion.tasks import process_ingest_job, run_job
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 
 LevelName = Literal["public", "internal", "confidential", "restricted"]
+BYTES_PER_MB = 1024 * 1024
 
 
 class JobOut(BaseModel):
@@ -94,7 +96,7 @@ async def ingest(
 
     job_id = uuid.uuid4()
     target = Path(settings.upload_dir) / f"{job_id}{suffix}"
-    written = await save_upload(file, target, settings.max_upload_mb * 1024 * 1024)
+    written = await save_upload(file, target, settings.max_upload_mb * BYTES_PER_MB)
     if written < 0:
         raise HTTPException(
             status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"File is larger than {settings.max_upload_mb} MB"
@@ -126,15 +128,14 @@ async def ingest(
         )
         await session.commit()
 
-    from app.ingestion.tasks import process_ingest_job, run_job
-
     if settings.ingest_eager:
         await run_job(job_id, embedder=services.embedder)
     else:
         process_ingest_job.delay(str(job_id))
     async with services.sessions() as session:
         fresh = await session.get(IngestJob, job_id)
-        assert fresh is not None
+        if fresh is None:
+            raise RuntimeError(f"ingest job {job_id} vanished after insert")
         return _out(fresh)
 
 

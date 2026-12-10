@@ -12,22 +12,27 @@ import logging
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from functools import lru_cache
+from typing import cast
+
+import tiktoken
 
 from app.ingestion.parser import Element, ParsedDocument
 
 log = logging.getLogger(__name__)
 
+_encoding_cache: tiktoken.Encoding | None = None
+_encoding_loaded = False
 
-@lru_cache
-def _encoding():
-    try:
-        import tiktoken
 
-        return tiktoken.get_encoding("cl100k_base")
-    except Exception:
-        log.warning("tiktoken encoding unavailable, falling back to an approximate token count")
-        return None
+def _encoding() -> tiktoken.Encoding | None:
+    global _encoding_cache, _encoding_loaded
+    if not _encoding_loaded:
+        try:
+            _encoding_cache = tiktoken.get_encoding("cl100k_base")
+        except Exception:
+            log.warning("BPE encoding unavailable, falling back to an approximate length estimate")
+        _encoding_loaded = True
+    return _encoding_cache
 
 
 _APPROX = re.compile(r"\w+|[^\w\s]", re.UNICODE)
@@ -192,7 +197,7 @@ def chunk_document(
             size = count_tokens(piece.text)
             if current is None or (current.tokens + size > parent_tokens and current.elements):
                 start(" > ".join(txt for _, txt in path))
-            assert current is not None
+            current = cast(ParentDraft, current)
             current.elements.append(piece)
             current.tokens += size
     if current and current.elements:

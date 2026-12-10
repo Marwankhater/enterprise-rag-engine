@@ -28,6 +28,7 @@ import concurrent.futures
 import json
 import math
 import os
+import random
 import re
 import statistics
 import sys
@@ -36,15 +37,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from redis.asyncio import Redis
+from sqlalchemy import text
+
+from app.api.v1.deps import build_services
 from app.core.config import AccessLevel, Principal, Settings, get_settings
 from app.core.observability import configure_logging
 from app.db.session import dispose, get_sessionmaker
 from app.retrieval.embeddings import Embedder, build_embedder
 from app.retrieval.hybrid_search import ChildHit, HybridSearcher
 from app.retrieval.reranker import PassthroughReranker, Reranker, build_reranker, rerank
+from ml_pipeline._paths import GOLDEN, ROOT, atomic_write_text
 
-ROOT = Path(__file__).resolve().parents[1]
-GOLDEN = ROOT / "tests" / "golden_dataset.json"
 REPORTS = ROOT / "reports"
 
 THRESHOLDS = {
@@ -119,8 +123,6 @@ def first_relevant_rank(hits: list[ChildHit], parents: dict[str, str], case: dic
 
 
 async def evaluate_retrieval(settings: Settings, embedder: Embedder, reranker: Reranker) -> dict[str, Any]:
-    from sqlalchemy import text
-
     principals, cases = load_golden()
     searcher = HybridSearcher(embedder, settings)
     modes: dict[str, RetrievalScores] = {m: RetrievalScores() for m in ("dense", "sparse", "hybrid")}
@@ -179,12 +181,10 @@ def sql_value_in_answer(answer: str, value: Any) -> bool:
 
 def stratified_sample(cases: list[dict[str, Any]], size: int, seed: int = 13) -> list[dict[str, Any]]:
     """A fixed, category-balanced subset, so a smaller run still covers every kind of question."""
-    import random
-
     by_category: dict[str, list[dict[str, Any]]] = {}
     for case in cases:
         by_category.setdefault(case["category"], []).append(case)
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # nosec B311 - deterministic sampling, not crypto
     for group in by_category.values():
         rng.shuffle(group)
     picked: list[dict[str, Any]] = []
@@ -198,10 +198,6 @@ def stratified_sample(cases: list[dict[str, Any]], size: int, seed: int = 13) ->
 async def run_agent_cases(
     settings: Settings, embedder: Embedder, reranker: Reranker, sample: int | None
 ) -> list[dict[str, Any]]:
-    from redis.asyncio import Redis
-
-    from app.api.v1.deps import build_services
-
     principals, cases = load_golden()
     if sample:
         cases = stratified_sample(cases, sample)
@@ -396,9 +392,7 @@ def check_gate(scores: dict[str, Any]) -> list[str]:
 
 def write_report(name: str, payload: dict[str, Any]) -> Path:
     REPORTS.mkdir(exist_ok=True)
-    (REPORTS / f"{name}.json").write_text(
-        json.dumps(payload, indent=2, ensure_ascii=False, default=str), encoding="utf-8"
-    )
+    atomic_write_text(REPORTS / f"{name}.json", json.dumps(payload, indent=2, ensure_ascii=False, default=str))
     lines = [
         f"# {name.replace('_', ' ').title()}",
         "",
@@ -449,7 +443,7 @@ def write_report(name: str, payload: dict[str, Any]) -> Path:
                 + ("passed" if not payload["gate_failures"] else "FAILED: " + "; ".join(payload["gate_failures"])),
             ]
     path = REPORTS / f"{name}.md"
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    atomic_write_text(path, "\n".join(lines) + "\n")
     return path
 
 

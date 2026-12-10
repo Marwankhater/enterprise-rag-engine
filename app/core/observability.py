@@ -18,6 +18,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -79,12 +80,8 @@ def configure_tracing(settings: Settings) -> None:
     )
     exporters = []
     if settings.otel_exporter_otlp_endpoint:
-        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-
         exporters.append(OTLPSpanExporter(endpoint=settings.otel_exporter_otlp_endpoint.rstrip("/") + "/v1/traces"))
     if settings.langfuse_public_key and settings.langfuse_secret_key and settings.langfuse_host:
-        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-
         token = base64.b64encode(
             f"{settings.langfuse_public_key}:{settings.langfuse_secret_key.get_secret_value()}".encode()
         ).decode()
