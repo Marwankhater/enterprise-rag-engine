@@ -7,6 +7,7 @@ raising inside the graph.
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import logging
 import re
@@ -18,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.llm import LLM, LLMError, LLMResult
 from app.agents.state import AgentState, Citation, Intent
-from app.core.config import Settings
+from app.core.config import Principal, Settings
 from app.core.observability import span
 from app.retrieval.hybrid_search import ChildHit, ContextBlock, HybridSearcher
 from app.retrieval.reranker import Reranker, rerank
@@ -312,40 +313,78 @@ class AgentNodes:
     # 3. retrieve_context ----------------------------------------------------------------------
     @timed("retrieve_context")
     async def retrieve_context(self, state: AgentState) -> dict[str, Any]:
+        """Every query and the SQL tool at once: the document searches and the data lookup do not
+        depend on each other, and a rewrite's extra queries are one embedding batch."""
         intent = state["intent"]
         principal = state["principal"]
-        contexts: list[ContextBlock] = []
-        sql_result: SQLResult | None = None
         timings: dict[str, float] = {}
-        if intent in ("unstructured_rag", "hybrid_both"):
-            async with self.sessions() as session:
-                merged: dict[str, ChildHit] = {}
-                queries = list(state.get("search_queries") or [state["standalone_question"]])
-                if intent == "hybrid_both" and state.get("document_question"):
-                    queries = [state["document_question"], *[q for q in queries if q != state["document_question"]]]
-                started = time.perf_counter()
-                for query in queries[:5]:
-                    for hit in await self.searcher.search_children(session, query, principal, limit=20):
-                        known = merged.get(hit.child_id)
-                        if known is None or hit.rrf_score > known.rrf_score:
-                            merged[hit.child_id] = hit
-                timings["retrieve.search"] = round((time.perf_counter() - started) * 1000, 1)
-                candidates = sorted(merged.values(), key=lambda h: h.rrf_score, reverse=True)[:30]
-                started = time.perf_counter()
-                top = await rerank(
-                    self.reranker, state["standalone_question"], candidates, self.settings.reranker_top_n
-                )
-                timings["retrieve.rerank"] = round((time.perf_counter() - started) * 1000, 1)
-                if self.reranker.name != "passthrough":
-                    top = [h for h in top if (h.rerank_score or 0.0) >= self.settings.min_rerank_score]
-                started = time.perf_counter()
-                contexts = await self.searcher.parents_for(session, top, principal, self.settings.context_parents)
-                timings["retrieve.parents"] = round((time.perf_counter() - started) * 1000, 1)
-        if intent in ("structured_sql", "hybrid_both"):
-            started = time.perf_counter()
-            sql_result = await self.sql_tool.run(state.get("data_question") or state["standalone_question"], principal)
-            timings["retrieve.sql"] = round((time.perf_counter() - started) * 1000, 1)
+        documents = intent in ("unstructured_rag", "hybrid_both")
+        structured = intent in ("structured_sql", "hybrid_both")
+
+        started = time.perf_counter()
+        search_task = asyncio.create_task(self._documents(state, principal, timings)) if documents else None
+        sql_task = asyncio.create_task(self._structured(state, principal, timings)) if structured else None
+        contexts = await search_task if search_task is not None else []
+        sql_result = await sql_task if sql_task is not None else None
+        timings["retrieve.total"] = round((time.perf_counter() - started) * 1000, 1)
         return {"contexts": contexts, "sql_result": sql_result, "steps": ["retrieve_context"], "timings": timings}
+
+    async def _documents(
+        self, state: AgentState, principal: Principal, timings: dict[str, float]
+    ) -> list[ContextBlock]:
+        queries = list(state.get("search_queries") or [state["standalone_question"]])
+        if state["intent"] == "hybrid_both" and state.get("document_question"):
+            queries = [state["document_question"], *[q for q in queries if q != state["document_question"]]]
+        queries = queries[:5]
+        started = time.perf_counter()
+        vectors = await self._query_vectors(state, queries)
+        timings["retrieve.embed"] = round((time.perf_counter() - started) * 1000, 1)
+
+        started = time.perf_counter()
+        rankings = await asyncio.gather(
+            *(self._search_one(query, vector, principal) for query, vector in zip(queries, vectors, strict=True))
+        )
+        timings["retrieve.search"] = round((time.perf_counter() - started) * 1000, 1)
+
+        merged: dict[str, ChildHit] = {}
+        for hits in rankings:
+            for hit in hits:
+                known = merged.get(hit.child_id)
+                if known is None or hit.rrf_score > known.rrf_score:
+                    merged[hit.child_id] = hit
+        candidates = sorted(merged.values(), key=lambda h: h.rrf_score, reverse=True)[:30]
+        started = time.perf_counter()
+        top = await rerank(self.reranker, state["standalone_question"], candidates, self.settings.reranker_top_n)
+        timings["retrieve.rerank"] = round((time.perf_counter() - started) * 1000, 1)
+        if self.reranker.name != "passthrough":
+            top = [h for h in top if (h.rerank_score or 0.0) >= self.settings.min_rerank_score]
+        started = time.perf_counter()
+        async with self.sessions() as session:
+            contexts = await self.searcher.parents_for(session, top, principal, self.settings.context_parents)
+        timings["retrieve.parents"] = round((time.perf_counter() - started) * 1000, 1)
+        return contexts
+
+    async def _query_vectors(self, state: AgentState, queries: list[str]) -> list[list[float]]:
+        """One batch call, reusing the vector the endpoint already computed for the cache."""
+        known = state.get("query_vector")
+        if known is not None and state["question"] in queries:
+            pending = [q for q in queries if q != state["question"]]
+            fresh = await self.searcher.embedder.embed_queries(pending) if pending else []
+            by_query = dict(zip(pending, fresh, strict=True))
+            by_query[state["question"]] = known
+            return [by_query[q] for q in queries]
+        return await self.searcher.embedder.embed_queries(queries)
+
+    async def _search_one(self, query: str, vector: list[float], principal: Principal) -> list[ChildHit]:
+        async with self.sessions() as session:
+            return await self.searcher.search_children(session, query, principal, limit=20, query_vector=vector)
+
+    async def _structured(self, state: AgentState, principal: Principal, timings: dict[str, float]) -> SQLResult:
+        started = time.perf_counter()
+        try:
+            return await self.sql_tool.run(state.get("data_question") or state["standalone_question"], principal)
+        finally:
+            timings["retrieve.sql"] = round((time.perf_counter() - started) * 1000, 1)
 
     # 4. grade_context -------------------------------------------------------------------------
     @timed("grade_context")

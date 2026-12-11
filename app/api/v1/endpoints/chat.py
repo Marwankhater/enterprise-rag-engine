@@ -153,7 +153,15 @@ async def run_chat(services: Services, principal: Principal, request: ChatReques
                 yield "final", {"session_id": session_id, **result}
                 return
 
-        state: AgentState = {"question": question, "history": history, "principal": principal, "steps": [], "usage": []}
+        state: AgentState = {
+            "question": question,
+            "history": history,
+            "principal": principal,
+            "query_vector": vector,
+            "steps": [],
+            "usage": [],
+            "timings": {},
+        }
         final: dict[str, Any] = dict(state)
         seen = 0
         async for snapshot in services.graph.astream(state, stream_mode="values"):

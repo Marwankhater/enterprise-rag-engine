@@ -215,12 +215,22 @@ class HybridSearcher:
         self.policy = policy or default_access_policy(settings)
 
     async def search_children(
-        self, session: AsyncSession, question: str, principal: Principal, limit: int = 20, mode: str = "hybrid"
+        self,
+        session: AsyncSession,
+        question: str,
+        principal: Principal,
+        limit: int = 20,
+        mode: str = "hybrid",
+        query_vector: list[float] | None = None,
     ) -> list[ChildHit]:
-        """mode: 'hybrid', 'dense' or 'sparse' (the last two exist for evaluation baselines)."""
+        """mode: 'hybrid', 'dense' or 'sparse' (the last two exist for evaluation baselines).
+
+        Pass `query_vector` when the caller has already embedded the question, so one question is
+        embedded once per request rather than once for the cache and again for the search.
+        """
         terms = keyword_query(question)
         with span("retrieval.hybrid", mode=mode, has_terms=terms is not None):
-            qvec = await self.embedder.embed_query(question)
+            qvec = query_vector if query_vector is not None else await self.embedder.embed_query(question)
             params = {
                 "qvec": vector_literal(qvec),
                 "qtext": terms or "",
