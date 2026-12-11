@@ -164,9 +164,17 @@ async def run_chat(services: Services, principal: Principal, request: ChatReques
         }
         final: dict[str, Any] = dict(state)
         seen = 0
-        async for snapshot in services.graph.astream(state, stream_mode="values"):
-            final = snapshot
-            steps = snapshot.get("steps", [])
+        streamed = False
+        async for mode, chunk in services.graph.astream(state, stream_mode=["values", "custom"]):
+            if mode == "custom":
+                if isinstance(chunk, dict) and chunk.get("type") == "token":
+                    streamed = True
+                    yield "token", {"text": chunk.get("text", "")}
+                elif isinstance(chunk, dict) and chunk.get("type") == "reset":
+                    yield "reset", {"reason": "the draft did not pass verification"}
+                continue
+            final = chunk
+            steps = chunk.get("steps", [])
             for step in steps[seen:]:
                 yield "status", {"step": step, "label": STEP_LABELS.get(step, step)}
             seen = len(steps)
@@ -185,8 +193,12 @@ async def run_chat(services: Services, principal: Principal, request: ChatReques
         "usage": usage,
         "timings": {**final.get("timings", {}), **timings},
     }
-    for piece in _chunks(result["answer"]):
-        yield "token", {"text": piece}
+    if streamed and result["refusal"]:
+        # The draft was shown, then rejected: the refusal replaces it.
+        yield "reset", {"reason": "the draft did not pass verification"}
+    if not streamed or result["refusal"]:
+        for piece in _chunks(result["answer"]):
+            yield "token", {"text": piece}
     step_started = time.perf_counter()
     result["message_id"] = await save_turn(services, session_id, principal, question, result)
     result["timings"]["persist"] = round((time.perf_counter() - step_started) * 1000, 1)

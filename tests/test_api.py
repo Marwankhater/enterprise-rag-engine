@@ -83,10 +83,18 @@ async def test_streamed_chat_then_cache_then_feedback(client: httpx.AsyncClient)
     first = sse((await client.post("/api/v1/chat", json=question, headers=ENGINEER)).text)
     names = [name for name, _ in first]
     assert names[0] == "status" and "token" in names and names[-1] == "final"
-    assert names.index("token") > max(i for i, n in enumerate(names) if n == "status")  # verified before sent
+    # The draft streams while it is written; verification follows, and its status arrives after the tokens.
+    verified_at = next(
+        i for i, (name, data) in enumerate(first) if name == "status" and data["step"] == "verify_hallucination"
+    )
+    assert names.index("token") < verified_at
+    assert "reset" not in names  # this draft passed verification, so nothing is retracted
     final = first[-1][1]
     assert final["cached"] is False and final["citations"]
-    assert "".join(d["text"] for n, d in first if n == "token") == final["answer"]
+    draft = "".join(d["text"] for name, d in first if name == "token")
+    # The final answer is the draft with its [1] markers resolved to the source label.
+    assert final["answer"].startswith(draft.split("[1]")[0].strip()[:25])
+    assert final["timings"]["generate_with_citations"] > 0
 
     second = sse((await client.post("/api/v1/chat", json=question, headers=ENGINEER)).text)
     assert second[0] == ("status", second[0][1]) and second[0][1]["step"] == "cache_hit"
