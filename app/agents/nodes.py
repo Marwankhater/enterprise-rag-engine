@@ -7,8 +7,11 @@ raising inside the graph.
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
+import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -104,6 +107,27 @@ REFUSALS = {
         "error": "حدث خطأ أثناء الإجابة. حاول مرة أخرى.",
     },
 }
+
+
+def timed(stage: str) -> Callable[[Callable[..., Awaitable[dict[str, Any]]]], Callable[..., Awaitable[dict[str, Any]]]]:
+    """Record how long a node took, in milliseconds, under its own name in state["timings"]."""
+
+    def decorate(
+        method: Callable[..., Awaitable[dict[str, Any]]],
+    ) -> Callable[..., Awaitable[dict[str, Any]]]:
+        @functools.wraps(method)
+        async def wrapper(self: AgentNodes, state: AgentState) -> dict[str, Any]:
+            started = time.perf_counter()
+            update = await method(self, state)
+            timings = dict(update.get("timings") or {})
+            elapsed = round((time.perf_counter() - started) * 1000, 1)
+            timings[stage] = round(timings.get(stage, 0.0) + elapsed, 1)
+            update["timings"] = timings
+            return update
+
+        return wrapper
+
+    return decorate
 
 
 def detect_language(text: str) -> str:
@@ -228,6 +252,7 @@ class AgentNodes:
             return None, []
 
     # 1. rewrite_query -------------------------------------------------------------------------
+    @timed("rewrite_query")
     async def rewrite_query(self, state: AgentState) -> dict[str, Any]:
         question = state["question"]
         history = state.get("history") or []
@@ -261,6 +286,7 @@ class AgentNodes:
         return update
 
     # 2. route_intent --------------------------------------------------------------------------
+    @timed("route_intent")
     async def route_intent(self, state: AgentState) -> dict[str, Any]:
         if state.get("intent"):  # a retry keeps the original route
             return {"steps": ["route_intent"]}
@@ -284,34 +310,45 @@ class AgentNodes:
         return update
 
     # 3. retrieve_context ----------------------------------------------------------------------
+    @timed("retrieve_context")
     async def retrieve_context(self, state: AgentState) -> dict[str, Any]:
         intent = state["intent"]
         principal = state["principal"]
         contexts: list[ContextBlock] = []
         sql_result: SQLResult | None = None
+        timings: dict[str, float] = {}
         if intent in ("unstructured_rag", "hybrid_both"):
             async with self.sessions() as session:
                 merged: dict[str, ChildHit] = {}
                 queries = list(state.get("search_queries") or [state["standalone_question"]])
                 if intent == "hybrid_both" and state.get("document_question"):
                     queries = [state["document_question"], *[q for q in queries if q != state["document_question"]]]
+                started = time.perf_counter()
                 for query in queries[:5]:
                     for hit in await self.searcher.search_children(session, query, principal, limit=20):
                         known = merged.get(hit.child_id)
                         if known is None or hit.rrf_score > known.rrf_score:
                             merged[hit.child_id] = hit
+                timings["retrieve.search"] = round((time.perf_counter() - started) * 1000, 1)
                 candidates = sorted(merged.values(), key=lambda h: h.rrf_score, reverse=True)[:30]
+                started = time.perf_counter()
                 top = await rerank(
                     self.reranker, state["standalone_question"], candidates, self.settings.reranker_top_n
                 )
+                timings["retrieve.rerank"] = round((time.perf_counter() - started) * 1000, 1)
                 if self.reranker.name != "passthrough":
                     top = [h for h in top if (h.rerank_score or 0.0) >= self.settings.min_rerank_score]
+                started = time.perf_counter()
                 contexts = await self.searcher.parents_for(session, top, principal, self.settings.context_parents)
+                timings["retrieve.parents"] = round((time.perf_counter() - started) * 1000, 1)
         if intent in ("structured_sql", "hybrid_both"):
+            started = time.perf_counter()
             sql_result = await self.sql_tool.run(state.get("data_question") or state["standalone_question"], principal)
-        return {"contexts": contexts, "sql_result": sql_result, "steps": ["retrieve_context"]}
+            timings["retrieve.sql"] = round((time.perf_counter() - started) * 1000, 1)
+        return {"contexts": contexts, "sql_result": sql_result, "steps": ["retrieve_context"], "timings": timings}
 
     # 4. grade_context -------------------------------------------------------------------------
+    @timed("grade_context")
     async def grade_context(self, state: AgentState) -> dict[str, Any]:
         contexts = state.get("contexts") or []
         sql = state.get("sql_result")
@@ -341,6 +378,7 @@ class AgentNodes:
         }
 
     # 5. generate_with_citations ---------------------------------------------------------------
+    @timed("generate_with_citations")
     async def generate_with_citations(self, state: AgentState) -> dict[str, Any]:
         contexts = state.get("contexts") or []
         sources, labels = numbered_sources(contexts, state.get("sql_result"))
@@ -400,6 +438,7 @@ class AgentNodes:
         return used
 
     # 6. verify_hallucination ------------------------------------------------------------------
+    @timed("verify_hallucination")
     async def verify_hallucination(self, state: AgentState) -> dict[str, Any]:
         answer = state.get("answer", "")
         sources, _ = numbered_sources(state.get("contexts") or [], state.get("sql_result"))
@@ -423,6 +462,7 @@ class AgentNodes:
         return {"unsupported_claims": unsupported, "steps": ["verify_hallucination"], "usage": usage}
 
     # Terminal ---------------------------------------------------------------------------------
+    @timed("refuse")
     async def refuse(self, state: AgentState) -> dict[str, Any]:
         reason = state.get("refusal")
         if reason is None:

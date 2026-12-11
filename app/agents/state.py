@@ -13,6 +13,14 @@ Intent = Literal["unstructured_rag", "structured_sql", "hybrid_both", "out_of_sc
 RefusalReason = Literal["out_of_scope", "not_found", "unverified", "error"]
 
 
+def merge_timings(left: dict[str, float], right: dict[str, float]) -> dict[str, float]:
+    """Stage timings add up, so a retried stage reports the time all of its attempts took."""
+    merged = dict(left)
+    for stage, milliseconds in right.items():
+        merged[stage] = round(merged.get(stage, 0.0) + milliseconds, 1)
+    return merged
+
+
 class Message(TypedDict):
     role: Literal["user", "assistant"]
     content: str
@@ -53,3 +61,4 @@ class AgentState(TypedDict, total=False):
     # bookkeeping, appended by every node
     steps: Annotated[list[str], operator.add]
     usage: Annotated[list[dict[str, Any]], operator.add]
+    timings: Annotated[dict[str, float], merge_timings]

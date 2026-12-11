@@ -60,6 +60,7 @@ class ChatResponse(BaseModel):
     cached: bool
     latency_ms: float
     usage: dict[str, int]
+    timings: dict[str, float] = Field(default_factory=dict)
 
 
 async def load_history(services: Services, session_id: str, principal: Principal) -> list[Message]:
@@ -91,7 +92,7 @@ async def save_turn(
             role="assistant",
             created_at=asked_at + timedelta(milliseconds=1),
             content=result["answer"],
-            meta={k: result[k] for k in ("citations", "intent", "refusal", "cached", "latency_ms", "usage")},
+            meta={k: result[k] for k in ("citations", "intent", "refusal", "cached", "latency_ms", "usage", "timings")},
         )
         session.add(assistant)
         session.add(
@@ -119,14 +120,21 @@ def _chunks(text: str) -> list[str]:
 async def run_chat(services: Services, principal: Principal, request: ChatRequest) -> AsyncIterator[tuple[str, dict]]:
     started = time.perf_counter()
     session_id = request.session_id or uuid.uuid4().hex
+    timings: dict[str, float] = {}
+    step_started = time.perf_counter()
     history = await load_history(services, session_id, principal)
+    timings["history"] = round((time.perf_counter() - step_started) * 1000, 1)
     question = request.question.strip()
     vector: list[float] | None = None
 
     with span("chat", session_id=session_id, first_turn=not history):
         if not history:
+            step_started = time.perf_counter()
             vector = await services.embedder.embed_query(question)
+            timings["cache.embed"] = round((time.perf_counter() - step_started) * 1000, 1)
+            step_started = time.perf_counter()
             hit = await services.cache.lookup(principal, question, vector)
+            timings["cache.lookup"] = round((time.perf_counter() - step_started) * 1000, 1)
             if hit is not None:
                 yield (
                     "status",
@@ -137,6 +145,7 @@ async def run_chat(services: Services, principal: Principal, request: ChatReques
                     "cached": True,
                     "latency_ms": round((time.perf_counter() - started) * 1000, 1),
                     "usage": {"input_tokens": 0, "output_tokens": 0},
+                    "timings": timings,
                 }
                 for piece in _chunks(result["answer"]):
                     yield "token", {"text": piece}
@@ -166,10 +175,14 @@ async def run_chat(services: Services, principal: Principal, request: ChatReques
         "cached": False,
         "latency_ms": round((time.perf_counter() - started) * 1000, 1),
         "usage": usage,
+        "timings": {**final.get("timings", {}), **timings},
     }
     for piece in _chunks(result["answer"]):
         yield "token", {"text": piece}
+    step_started = time.perf_counter()
     result["message_id"] = await save_turn(services, session_id, principal, question, result)
+    result["timings"]["persist"] = round((time.perf_counter() - step_started) * 1000, 1)
+    result["latency_ms"] = round((time.perf_counter() - started) * 1000, 1)
     if vector is not None and not result["refusal"]:
         await services.cache.store(
             principal, question, vector, {k: result[k] for k in ("answer", "citations", "intent", "refusal")}
