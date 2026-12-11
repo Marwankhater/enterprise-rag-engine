@@ -82,9 +82,11 @@ keeps the HNSW scan going until enough rows pass the filter.
 **A refusal does not reveal that a restricted document exists.** Asking about something you
 cannot read gets the same reply as asking about something that is not in the corpus.
 
-**The answer is streamed after it is verified.** The stream sends a progress event for each graph
-step, and the answer tokens only after `verify_hallucination` has passed. The first token comes a
-little later, but no one ever reads a claim that is then retracted.
+**The answer streams while it is written, and a rejected draft is retracted.** Generation streams
+through the graph as custom events, so the first token reaches the reader in about a second instead
+of after verification. Verification then runs on the finished text; a draft that fails it is
+retracted with a `reset` event and replaced by a refusal or a corrected answer. Clients take the
+answer from the final event, so a claim that was withdrawn is never what they keep.
 
 **Verification is two checks.** A cheap one first: every number in the answer must appear in the
 sources. Then a model check of each claim. An unsupported claim triggers one regeneration with the
@@ -107,6 +109,106 @@ reranker run locally on CPU, so documents never leave the server for indexing. T
 any OpenAI-compatible endpoint, and the code paths that need a model are the only ones that cost
 anything.
 
+## Use it as a component
+
+The engine is meant to be dropped into another project, not forked. Three things are yours to supply,
+and nothing inside `app/` has to change:
+
+| Environment variable | Protocol in `app/seams/base.py` | What it decides |
+|---|---|---|
+| `ACCESS_POLICY` | `AccessPolicy` | How a key becomes a caller, and what that caller may read. `sql_filter(alias)` returns the SQL predicate that goes into both retrieval queries, `can_read` the same rule in Python, `cache_scope` the partition answers are cached in |
+| `DOCUMENT_SOURCE` | `DocumentSource` | Where documents come from. `documents()` yields a local path, a title, a citation label and the access rules for each one; `POST /api/v1/sources/sync` ingests them all |
+| `STRUCTURED_SOURCE` | `StructuredDataSource` | The SQL database the Text-to-SQL tool may read: `describe()` is the schema the model sees, `execute(sql)` runs an already-validated SELECT |
+
+Each value is `package.module:factory`. The factory takes the settings object, and the object is
+checked against the protocol at startup, so a wrong path or a missing method fails the first boot
+with the attribute named. Leaving a variable empty uses the built-in: API keys with clearance levels
+and departments, upload-only documents, and the bundled sales schema.
+
+A policy for a project whose permissions come from its own table:
+
+```python
+# myproject/rag.py
+from app.core.config import Principal
+
+
+class MyAccessPolicy:
+    name = "my-project"
+
+    def __init__(self, settings):
+        self.settings = settings
+
+    def authenticate(self, raw_key):
+        row = my_sessions.lookup(raw_key)          # your own store
+        return Principal(name=row.user, departments=frozenset(row.teams), clearance=row.level) if row else None
+
+    def sql_filter(self, alias="c"):
+        return f"{alias}.tenant_id = :tenant and {alias}.access_level <= :clearance"
+
+    def sql_params(self, principal):
+        return {"tenant": principal.departments and next(iter(principal.departments)), "clearance": int(principal.clearance)}
+
+    def can_read(self, principal, *, department_id, access_level):
+        return department_id in principal.departments and access_level <= principal.clearance
+
+    def cache_scope(self, principal):
+        return f"{principal.name}:{int(principal.clearance)}"
+```
+
+```bash
+ACCESS_POLICY=myproject.rag:MyAccessPolicy
+```
+
+The HTTP contract is in [docs/api.md](docs/api.md), and `rag_client` implements it with the standard
+library alone, so a caller needs no dependency:
+
+```python
+from rag_client import RAGClient
+
+client = RAGClient("http://rag:8000", api_key=os.environ["RAG_API_KEY"])
+final = client.ask("How long do refunds take?")
+print(final["answer"], final["citations"])
+```
+
+### Ten minutes from clone to an answer against your own data
+
+1. Start the stack. Nothing is ingested and no sample data is created.
+
+    ```bash
+    git clone https://github.com/Marwankhater/enterprise-rag-engine && cd enterprise-rag-engine
+    cp .env.example .env      # set POSTGRES_PASSWORD, SQL_READER_PASSWORD, LLM_API_KEY, API_KEYS
+    docker compose up -d --build
+    curl -s localhost:8000/health/ready
+    ```
+
+2. Ingest a document of your own. Any PDF, DOCX, Markdown or text file, with the clearance and
+department that should be able to read it.
+
+    ```bash
+    KEY=<one of the keys in API_KEYS>
+    curl -s -H "X-API-Key: $KEY" -F file=@handbook.pdf -F access_level=internal -F department_id=engineering \
+      localhost:8000/api/v1/ingest
+    ```
+
+3. Ask a question about it, and watch the answer stream.
+
+    ```bash
+    curl -N -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+      -d '{"question": "How many days of parental leave do I get?"}' localhost:8000/api/v1/chat
+    ```
+
+4. Point it at your own databases, if the defaults are not what you want.
+
+    ```bash
+    DATABASE_URL=postgresql://user:pass@your-db:5432/rag \
+    REDIS_URL=redis://your-redis:6379/0 docker compose up -d api worker
+    ```
+
+The retrieval needs the pgvector extension; `docker/postgres-init.sql` and the first migration create
+it, and any PostgreSQL 15 or newer with `vector` installed works. If your documents live somewhere
+else, implement `DocumentSource` and call `/api/v1/sources/sync` instead of uploading. The bundled
+corpus is optional: `docker compose --profile demo up demo`.
+
 ## Quick start
 
 ```bash
@@ -114,8 +216,8 @@ cp .env.example .env    # set POSTGRES_PASSWORD, SQL_READER_PASSWORD, LLM_API_KE
 docker compose up -d --build
 ```
 
-`migrate` applies the migrations, seeds the sample sales data and ingests the documents in
-`examples/` with the access rules in `examples/manifest.json`. Then:
+`migrate` applies the migrations. To load the sample corpus and the sample sales data instead of your
+own, `docker compose --profile demo up demo`. Then:
 
 ```bash
 curl -N http://localhost:8000/api/v1/chat \
@@ -144,7 +246,13 @@ Self-hosted Langfuse: `docker compose --profile observability up -d` (fill the L
 | `POST` | `/api/v1/ingest` | Multipart upload with `access_level` and `department_id`. Returns a job; ingestion runs on the worker |
 | `GET` | `/api/v1/ingest/{job_id}` | Job status, document id and chunk counts |
 | `POST` | `/api/v1/feedback` | Rate an answer `1` or `-1`, with an optional comment |
+| `GET` | `/api/v1/sources` | Which access policy, document source and structured source this instance runs |
+| `POST` | `/api/v1/sources/sync` | Ingest everything the configured document source lists |
 | `GET` | `/health`, `/health/ready` | Liveness, and readiness of PostgreSQL and Redis |
+
+The event grammar, the fields of the final event and the error statuses are in
+[docs/api.md](docs/api.md). Every answer carries a `timings` object with the milliseconds spent in
+each stage, which is what the latency work below was measured with.
 
 Nobody can ingest a document above their own clearance or into a department they are not in.
 
@@ -182,7 +290,7 @@ End to end, on the fixed 24-case sample of the `quality-gate` job
 | Citation rate on answered cases | 1.000 |
 | Data questions with the right figure (SQL only, and SQL plus a document) | **4 of 5** |
 | Access-control leaks | **0** |
-| Latency p50 / p95 | 10.7 s / 29.1 s |
+| Latency p50 / p95, before the latency work below | 10.7 s / 29.1 s |
 
 Every single-hop, multi-hop, SQL, follow-up, unanswerable and access-restricted case behaved
 correctly. Three answerable questions were refused: one exact-term lookup (the draft cited no
@@ -197,6 +305,60 @@ only the document part. Before that change the same sample answered 0 of 2 mixed
 the run above. Scores move between runs because the models answer differently each time:
 faithfulness was 0.964, 0.933, 0.944 and 0.964 on the last four valid runs, and context recall
 0.929, 0.867, 0.878 and 0.878. Latency includes waiting on free-tier rate limits.
+
+## Latency
+
+10.7 s at p50 was the reason this was not deployable. Measuring the stages rather than guessing:
+every answer now carries a `timings` object, and `benchmarks/latency.py` repeats the measurement over
+the golden set. On one CPU core with `BAAI/bge-reranker-base`, the real pgvector database and the real
+embeddings:
+
+| Stage | Measured |
+|---|---|
+| Cross-encoder, 30 candidates of about 300 tokens | **8.34 s** |
+| Cross-encoder, 12 candidates | **3.35 s** |
+| Cross-encoder, 8 candidates | **2.09 s** |
+| Hybrid search, one query, both retrievers in one statement | 30 to 55 ms |
+| Query embedding, `multilingual-e5-small` | 110 ms |
+| Loading the four parent sections | 1 to 14 ms |
+
+The reranker was the request. Two other costs were structural: five model round trips per answer
+(route, grade, generate, verify, and a rewrite on retry), and an answer that was held back until
+verification finished.
+
+Four changes, each its own commit:
+
+1. **Rerank a shorter list.** The fused candidates are cut to `RERANK_CANDIDATES` (12) before the
+   cross-encoder. That is 60 percent of the reranking time, and it is the largest single win.
+2. **Skip the grader when the reranker has already answered its question.** The grader asks whether
+   the retrieved passages answer the question; a cross-encoder score at or above `GRADE_SKIP_SCORE`
+   (0.9) is that same judgement, made locally. One fewer round trip.
+3. **Verify against the cited passages only.** The verifier read all four loaded sections plus the
+   SQL result; it now reads the one or two the answer cites, with the numbering the answer uses.
+   Shorter prompt, less to prefill, and a stricter check: a claim drawn from an uncited section is
+   now unsupported.
+4. **Stream, and do the rest in parallel.** Generation streams through the graph, so the first token
+   no longer waits for verification. The question is embedded once instead of twice, a rewrite's
+   queries are one batch, and the document searches and the SQL query run concurrently.
+
+What this costs in accuracy, stated rather than hidden:
+
+- Cutting candidates at 12 can only lose a case whose answering passage ranked below 12 in the fused
+  list. Hybrid hit@5 is 0.974 and hit@1 0.711, so the answering passage is nearly always inside the
+  first twelve; the retrieval evaluation in CI is what confirms the exact effect on hit@1 and MRR.
+- Skipping the grader can only matter when the top passage is confidently relevant but the answer
+  needs more than it, which is the multi-hop case. Those are the cases where a rewrite would have
+  been triggered. `GRADE_SKIP_SCORE=0` grades every request again.
+- Verification against cited passages only can only refuse more, never less. In the run above, three
+  answerable questions were refused and the gate allows an answer rate of 0.60.
+
+The end-to-end numbers for the changed pipeline have to come from the `quality-gate` job, which needs
+a model provider key: this work could not run it. The retrieval numbers can be reproduced anywhere:
+
+```bash
+python -m benchmarks.latency retrieval --rerank-candidates 30,12
+python -m benchmarks.latency chat --cases 24      # provider time is modelled, everything else is real
+```
 
 ## Evaluation
 
@@ -254,7 +416,7 @@ stand in for, is what should move it.
 ```bash
 pip install -e ".[dev]"             # add ".[models]" for local embeddings and the reranker
 docker compose up -d postgres redis
-pytest                              # 140 tests; the database tests skip if PostgreSQL is not reachable
+pytest                              # 160 tests; the database tests skip if PostgreSQL is not reachable
 ruff check . && ruff format --check .
 ```
 
