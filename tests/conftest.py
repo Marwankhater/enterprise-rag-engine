@@ -133,8 +133,12 @@ class ScriptedLLM:
         sentence = re.split(r"(?<=[.!?])\s", body.replace("\n", " ").strip())[0]
         return f"{sentence} [1]"
 
-    async def stream(self, messages, *, model=None, max_tokens=None):
-        yield (await self.chat(messages, model=model, name="generate")).text
+    async def stream(self, messages, *, model=None, max_tokens=None, usage_sink=None):
+        reply = await self.chat(messages, model=model, name="generate")
+        if usage_sink is not None:
+            usage_sink.append({"input_tokens": reply.input_tokens, "output_tokens": reply.output_tokens})
+        for word in re.findall(r"\S+\s*", reply.text) or [reply.text]:
+            yield word
 
 
 async def _db_available() -> bool:

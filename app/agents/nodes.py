@@ -110,6 +110,16 @@ REFUSALS = {
 }
 
 
+def _stream_writer() -> Callable[[Any], None] | None:
+    """The graph's custom-event writer, when this run is streaming. None means: answer in one piece."""
+    try:
+        from langgraph.config import get_stream_writer
+
+        return get_stream_writer()
+    except Exception:
+        return None
+
+
 def timed(stage: str) -> Callable[[Callable[..., Awaitable[dict[str, Any]]]], Callable[..., Awaitable[dict[str, Any]]]]:
     """Record how long a node took, in milliseconds, under its own name in state["timings"]."""
 
@@ -437,18 +447,36 @@ class AgentNodes:
         language = "Arabic" if state.get("language") == "ar" else "English"
         prompt = ANSWER_PROMPT.format(language=language, feedback=feedback, sources=sources)
         messages = [{"role": "system", "content": prompt}, {"role": "user", "content": state["standalone_question"]}]
-        try:
-            result = await self.llm.chat(messages, max_tokens=700, name="generate")
-        except LLMError:
-            log.exception("generation failed")
-            return {"refusal": "error", "steps": ["generate_with_citations"]}
-        answer, used = resolve_markers(result.text.strip(), labels)
+        writer = _stream_writer()
+        if writer is not None:
+            # A regeneration replaces the text the client has already shown, so say so first.
+            if state.get("regenerations", -1) >= 0:
+                writer({"type": "reset"})
+            usage_sink: list[dict[str, int]] = []
+            pieces: list[str] = []
+            try:
+                async for piece in self.llm.stream(messages, max_tokens=700, usage_sink=usage_sink):
+                    pieces.append(piece)
+                    writer({"type": "token", "text": piece})
+            except LLMError:
+                log.exception("generation failed")
+                return {"refusal": "error", "steps": ["generate_with_citations"]}
+            text = "".join(pieces)
+            usage = [{"node": "generate", "model": self.settings.llm_model, **usage_sink[0]}] if usage_sink else []
+        else:
+            try:
+                result = await self.llm.chat(messages, max_tokens=700, name="generate")
+            except LLMError:
+                log.exception("generation failed")
+                return {"refusal": "error", "steps": ["generate_with_citations"]}
+            text, usage = result.text, _usage(result, "generate")
+        answer, used = resolve_markers(text.strip(), labels)
         return {
             "answer": answer,
             "citations": self._citations(used, contexts, labels),
             "regenerations": state.get("regenerations", -1) + 1,
             "steps": ["generate_with_citations"],
-            "usage": _usage(result, "generate"),
+            "usage": usage,
         }
 
     @staticmethod
