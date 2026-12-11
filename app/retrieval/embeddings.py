@@ -24,6 +24,7 @@ class Embedder(Protocol):
 
     async def embed_documents(self, texts: list[str]) -> list[list[float]]: ...
     async def embed_query(self, text: str) -> list[float]: ...
+    async def embed_queries(self, texts: list[str]) -> list[list[float]]: ...
 
 
 class SentenceTransformerEmbedder:
@@ -54,6 +55,13 @@ class SentenceTransformerEmbedder:
         prepared = f"query: {text}" if self._e5 else text
         return (await asyncio.to_thread(self._encode, [prepared]))[0]
 
+    async def embed_queries(self, texts: list[str]) -> list[list[float]]:
+        """One forward pass for a batch of queries, so a rewrite's extra queries cost one call."""
+        if not texts:
+            return []
+        prepared = [f"query: {t}" for t in texts] if self._e5 else list(texts)
+        return await asyncio.to_thread(self._encode, prepared)
+
 
 class OpenAICompatibleEmbedder:
     def __init__(self, settings: Settings) -> None:
@@ -73,6 +81,9 @@ class OpenAICompatibleEmbedder:
 
     async def embed_query(self, text: str) -> list[float]:
         return (await self.embed_documents([text]))[0]
+
+    async def embed_queries(self, texts: list[str]) -> list[list[float]]:
+        return await self.embed_documents(list(texts)) if texts else []
 
 
 _TOKEN = re.compile(r"\w+", re.UNICODE)
@@ -101,6 +112,9 @@ class HashingEmbedder:
 
     async def embed_query(self, text: str) -> list[float]:
         return self._vector(text)
+
+    async def embed_queries(self, texts: list[str]) -> list[list[float]]:
+        return [self._vector(t) for t in texts]
 
 
 def build_embedder(settings: Settings) -> Embedder:

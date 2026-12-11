@@ -41,6 +41,7 @@ class AgentState(TypedDict, total=False):
     history: list[Message]
     principal: Principal
     language: Literal["ar", "en"]
+    query_vector: list[float] | None  # embedded by the endpoint for the cache, reused by retrieval
     # query understanding
     standalone_question: str
     search_queries: list[str]
