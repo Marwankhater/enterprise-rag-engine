@@ -172,6 +172,18 @@ def numbered_sources(contexts: list[ContextBlock], sql: SQLResult | None) -> tup
     return "\n\n".join(parts), labels
 
 
+def cited_sources(contexts: list[ContextBlock], sql: SQLResult | None, answer: str) -> str:
+    """The sources the answer actually cites, keeping the numbers the answer uses."""
+    parts: list[str] = []
+    for i, block in enumerate(contexts, start=1):
+        if block.citation in answer:
+            section = f" (section: {block.heading_path})" if block.heading_path else ""
+            parts.append(f"[{i}] {block.citation}{section}\n{block.content}")
+    if sql is not None and sql.sql and not sql.error and "[Sales database | query]" in answer:
+        parts.append(f"[{len(contexts) + 1}] [Sales database | query]\n{sql.as_context()}")
+    return "\n\n".join(parts)
+
+
 _MARKER = re.compile(r"\[(\d{1,2})\]")
 # Other ways models write the same citation: 【1】, 【1†L3-L5】, [1, 2], [1-3], [Source 1], [١]
 _ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
@@ -362,7 +374,7 @@ class AgentNodes:
                 known = merged.get(hit.child_id)
                 if known is None or hit.rrf_score > known.rrf_score:
                     merged[hit.child_id] = hit
-        candidates = sorted(merged.values(), key=lambda h: h.rrf_score, reverse=True)[:30]
+        candidates = sorted(merged.values(), key=lambda h: h.rrf_score, reverse=True)[: self.settings.rerank_candidates]
         started = time.perf_counter()
         top = await rerank(self.reranker, state["standalone_question"], candidates, self.settings.reranker_top_n)
         timings["retrieve.rerank"] = round((time.perf_counter() - started) * 1000, 1)
@@ -404,6 +416,9 @@ class AgentNodes:
         sources, _ = numbered_sources(contexts, sql)
         if not sources:
             return {"contexts": [], "missing": "no sources found", "steps": ["grade_context"]}
+        if self._confidently_relevant(contexts):
+            # The cross-encoder already answered the question the grader would be asked, for free.
+            return {"missing": "", "steps": ["grade_context"], "timings": {"grade.skipped": 0.0}}
         messages = [
             {"role": "system", "content": GRADE_PROMPT},
             {"role": "user", "content": f"Question: {state['standalone_question']}\n\n{sources}"},
@@ -425,6 +440,13 @@ class AgentNodes:
             "steps": ["grade_context"],
             "usage": usage,
         }
+
+    def _confidently_relevant(self, contexts: list[ContextBlock]) -> bool:
+        """True when a real cross-encoder scored the best passage at or above the shortcut threshold."""
+        threshold = self.settings.grade_skip_score
+        if threshold <= 0 or self.reranker.name == "passthrough" or not contexts:
+            return False
+        return contexts[0].score >= threshold
 
     # 5. generate_with_citations ---------------------------------------------------------------
     @timed("generate_with_citations")
@@ -513,9 +535,12 @@ class AgentNodes:
             unsupported = [f"the number {n}" for n in numbers_missing_from_sources(answer, sources)]
         usage: list[dict[str, Any]] = []
         if not unsupported:
+            # Only the passages the answer cites are worth checking, and they are usually one or two
+            # of the four loaded, so the verifier reads a fraction of the prompt it used to.
+            cited = cited_sources(state.get("contexts") or [], state.get("sql_result"), answer) or sources
             messages = [
                 {"role": "system", "content": VERIFY_PROMPT},
-                {"role": "user", "content": f"Sources:\n{sources}\n\nAnswer:\n{answer}"},
+                {"role": "user", "content": f"Sources:\n{cited}\n\nAnswer:\n{answer}"},
             ]
             data, usage = await self._json(messages, "verify_hallucination", max_tokens=300)
             if data is None:
