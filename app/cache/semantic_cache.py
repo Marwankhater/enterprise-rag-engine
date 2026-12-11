@@ -27,6 +27,8 @@ from redis.asyncio import Redis
 
 from app.core.config import Principal, Settings
 from app.core.observability import span
+from app.core.security import default_access_policy
+from app.seams.base import AccessPolicy
 
 log = logging.getLogger(__name__)
 
@@ -57,9 +59,10 @@ def _first_result(raw: Any) -> dict[str, bytes] | None:
 
 
 class SemanticCache:
-    def __init__(self, redis: Redis, settings: Settings) -> None:
+    def __init__(self, redis: Redis, settings: Settings, policy: AccessPolicy | None = None) -> None:
         self.redis = redis
         self.dim = settings.embedding_dim
+        self.policy = policy or default_access_policy(settings)
         self.threshold = settings.cache_similarity_threshold
         self.ttl = settings.cache_ttl_s
         self.max_entries = settings.cache_max_entries_per_scope
@@ -122,7 +125,7 @@ class SemanticCache:
         with span("cache.lookup") as current:
             try:
                 hit = await (self._lookup_search if await self._has_search() else self._lookup_list)(
-                    principal.scope_key, await self._epoch(), vector
+                    self.policy.cache_scope(principal), await self._epoch(), vector
                 )
             except Exception:
                 log.warning("cache lookup failed", exc_info=True)
@@ -189,7 +192,7 @@ class SemanticCache:
                 await self.redis.hset(
                     key,
                     mapping={
-                        "scope": principal.scope_key,
+                        "scope": self.policy.cache_scope(principal),
                         "epoch": epoch,
                         "question": question,
                         "payload": json.dumps(payload),
@@ -198,7 +201,7 @@ class SemanticCache:
                 )
                 await self.redis.expire(key, self.ttl)
             else:
-                key = f"{PREFIX}list:{epoch}:{principal.scope_key}"
+                key = f"{PREFIX}list:{epoch}:{self.policy.cache_scope(principal)}"
                 entry = {"question": question, "vec": blob.hex(), "payload": payload, "expires": time.time() + self.ttl}
                 await self.redis.lpush(key, json.dumps(entry))
                 await self.redis.ltrim(key, 0, self.max_entries - 1)

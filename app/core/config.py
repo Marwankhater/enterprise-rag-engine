@@ -107,6 +107,13 @@ class Settings(BaseSettings):
     api_keys: SecretStr = SecretStr("{}")
     rate_limit_per_minute: int = 30
 
+    # Seams. Empty means the built-in: API keys and clearance levels, upload-only documents, the
+    # sales schema. Set to "package.module:factory" to supply the host project's own. The factory
+    # is called with this Settings object and checked against app/seams/base.py at startup.
+    access_policy: str | None = None
+    document_source: str | None = None
+    structured_source: str | None = None
+
     # SQL tool
     sql_schema: str = "sales"
     sql_allowed_tables: list[str] = ["products", "customers", "orders", "order_items"]
