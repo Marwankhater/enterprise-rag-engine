@@ -1,6 +1,11 @@
 # syntax=docker/dockerfile:1.7
 # Multi-stage build: dependencies and models are prepared in a builder stage, and the runtime
 # image only carries the virtualenv, the model files and the application code.
+#
+# The image runs as a component: everything it needs comes from the environment (see .env.example),
+# it holds no data of its own, and `docker run` with a DATABASE_URL and a REDIS_URL is enough to
+# start it. INSTALL_MODELS=0 builds without the local embedding and reranking models, for a
+# deployment that points EMBEDDING_BACKEND at a remote service.
 
 ARG PYTHON_IMAGE=python:3.12-slim
 
@@ -44,6 +49,7 @@ COPY --chown=app:app migrations ./migrations
 COPY --chown=app:app app ./app
 COPY --chown=app:app scripts ./scripts
 COPY --chown=app:app examples ./examples
+COPY --chown=app:app rag_client ./rag_client
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
