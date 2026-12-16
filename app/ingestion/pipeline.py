@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,15 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.observability import span
+from app.core.text import detect_language
 from app.db.models import ChildChunk, Document, ParentChunk
 from app.ingestion.chunker import chunk_document
 from app.ingestion.parser import SUPPORTED, parse
 from app.retrieval.embeddings import Embedder
 
 log = logging.getLogger(__name__)
-
-_ARABIC = re.compile(r"[؀-ۿ]")
-_LATIN = re.compile(r"[A-Za-z]")
 
 
 @dataclass(frozen=True)
@@ -39,11 +36,6 @@ def file_hash(path: Path) -> str:
         for block in iter(lambda: handle.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest()
-
-
-def detect_language(text: str) -> str:
-    arabic, latin = len(_ARABIC.findall(text)), len(_LATIN.findall(text))
-    return "ar" if arabic > latin else "en"
 
 
 def embedding_text(title: str, heading_path: str, content: str) -> str:

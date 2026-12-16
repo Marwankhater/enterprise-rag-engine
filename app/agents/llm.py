@@ -11,6 +11,8 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any, ClassVar, Protocol
 
+from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI
+
 from app.core.config import Settings
 from app.core.observability import record_llm_usage, span
 
@@ -44,22 +46,6 @@ class LLMResult:
 
 
 class LLM(Protocol):
-    @staticmethod
-    def is_reasoning_model(model: str) -> bool:
-        return any(tag in model.lower() for tag in ("gpt-oss", "o1", "o3", "o4", "qwen3", "deepseek-r1"))
-
-    def _request(self, model: str, messages: list[dict[str, str]], max_tokens: int | None) -> dict[str, Any]:
-        kwargs: dict[str, Any] = {"model": model, "messages": messages, "temperature": self.temperature}
-        if self.is_reasoning_model(model):
-            # Reasoning tokens count against max_tokens, so a small limit would cut the answer off.
-            if self.reasoning_effort:
-                kwargs["reasoning_effort"] = self.reasoning_effort
-            if max_tokens:
-                kwargs["max_tokens"] = max(max_tokens * 4, 2048)
-        elif max_tokens:
-            kwargs["max_tokens"] = max_tokens
-        return kwargs
-
     async def chat(
         self,
         messages: list[dict[str, str]],
@@ -79,8 +65,6 @@ class OpenAICompatibleLLM:
     RETRYABLE: ClassVar[frozenset[int]] = frozenset({408, 409, 429, 500, 502, 503, 504})
 
     def __init__(self, settings: Settings, max_retries: int = 4) -> None:
-        from openai import AsyncOpenAI
-
         key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else "not-needed"
         self.client = AsyncOpenAI(
             api_key=key, base_url=settings.llm_base_url, timeout=settings.llm_timeout_s, max_retries=0
@@ -115,8 +99,6 @@ class OpenAICompatibleLLM:
         max_tokens: int | None = None,
         name: str = "llm",
     ) -> LLMResult:
-        from openai import APIConnectionError, APIStatusError, APITimeoutError
-
         model = model or self.default_model
         kwargs = self._request(model, messages, max_tokens)
         if json_mode:
@@ -143,7 +125,7 @@ class OpenAICompatibleLLM:
                     )
                 if attempt == self.max_retries:
                     raise LLMError(f"{model} failed after {attempt + 1} attempts: {error}") from error
-                delay = min(20.0, 2**attempt) + random.uniform(0, 0.5)
+                delay = min(20.0, 2**attempt) + random.uniform(0, 0.5)  # nosec B311 - retry jitter, not crypto
                 log.warning(
                     "llm retry",
                     extra={

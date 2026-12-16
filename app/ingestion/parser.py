@@ -13,6 +13,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
+import pdfplumber
+from docx import Document as load_docx
+from docx.table import Table
+from docx.text.paragraph import Paragraph
+
 ElementKind = Literal["heading", "text", "table"]
 
 
@@ -71,8 +76,6 @@ def _inside(bbox: tuple[float, float, float, float], x: float, top: float) -> bo
 
 
 def parse_pdf(path: Path) -> ParsedDocument:
-    import pdfplumber
-
     elements: list[Element] = []
     warnings: list[str] = []
     with pdfplumber.open(path) as pdf:
@@ -155,10 +158,6 @@ def _merge_split_headings(elements: list[Element]) -> list[Element]:
 
 
 def parse_docx(path: Path) -> ParsedDocument:
-    from docx import Document as load_docx
-    from docx.table import Table
-    from docx.text.paragraph import Paragraph
-
     doc = load_docx(str(path))
     elements: list[Element] = []
     for child in doc.element.body.iterchildren():
