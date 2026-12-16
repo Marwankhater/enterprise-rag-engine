@@ -17,6 +17,7 @@ from app.agents.llm import LLM, LLMError, LLMResult
 from app.agents.state import AgentState, Citation, Intent
 from app.core.config import Settings
 from app.core.observability import span
+from app.core.text import detect_language
 from app.retrieval.hybrid_search import ChildHit, ContextBlock, HybridSearcher
 from app.retrieval.reranker import Reranker, rerank
 from app.retrieval.sql_tool import SQLResult, SQLTool
@@ -24,7 +25,6 @@ from app.retrieval.sql_tool import SQLResult, SQLTool
 log = logging.getLogger(__name__)
 
 INTENTS: tuple[Intent, ...] = ("unstructured_rag", "structured_sql", "hybrid_both", "out_of_scope")
-_ARABIC = re.compile(r"[؀-ۿ]")
 _NUMBER = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?%?")
 NO_CITATION = "the answer cites no source"
 _CITATION = re.compile(r"\[([^\[\]|]{2,200})\|\s*([^\[\]]{1,120})\]")
@@ -104,10 +104,6 @@ REFUSALS = {
         "error": "حدث خطأ أثناء الإجابة. حاول مرة أخرى.",
     },
 }
-
-
-def detect_language(text: str) -> str:
-    return "ar" if len(_ARABIC.findall(text)) > len(re.findall(r"[A-Za-z]", text)) else "en"
 
 
 def _usage(result: LLMResult, node: str) -> list[dict[str, Any]]:

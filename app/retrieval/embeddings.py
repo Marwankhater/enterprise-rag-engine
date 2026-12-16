@@ -14,6 +14,7 @@ import re
 from typing import Protocol
 
 import numpy as np
+from openai import AsyncOpenAI
 
 from app.core.config import Settings
 
@@ -57,8 +58,6 @@ class SentenceTransformerEmbedder:
 
 class OpenAICompatibleEmbedder:
     def __init__(self, settings: Settings) -> None:
-        from openai import AsyncOpenAI
-
         self.model_name = settings.embedding_model
         self.dim = settings.embedding_dim
         key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else "not-needed"
