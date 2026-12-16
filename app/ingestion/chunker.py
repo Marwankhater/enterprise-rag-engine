@@ -20,6 +20,7 @@ from app.ingestion.parser import Element, ParsedDocument
 
 log = logging.getLogger(__name__)
 
+
 class _EncodingCache:
     loaded = False
     value: tiktoken.Encoding | None = None

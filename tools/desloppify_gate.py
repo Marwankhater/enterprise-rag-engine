@@ -66,11 +66,15 @@ def main() -> int:
     for key, count in sorted(new.items()):
         print(f"NEW {key}" + (f"  (x{count})" if count > 1 else ""))
     if gone:
-        print(f"{sum(gone.values())} baseline findings are fixed: run `python tools/desloppify_gate.py --update`"
-              " and commit the baseline so they cannot come back.")
+        print(
+            f"{sum(gone.values())} baseline findings are fixed: run `python tools/desloppify_gate.py --update`"
+            " and commit the baseline so they cannot come back."
+        )
     if new:
-        print(f"\n{sum(new.values())} new desloppify findings. Fix them (`desloppify show <detector>`"
-              " explains each), or, for a deliberate exception, add it to the baseline with --update.")
+        print(
+            f"\n{sum(new.values())} new desloppify findings. Fix them (`desloppify show <detector>`"
+            " explains each), or, for a deliberate exception, add it to the baseline with --update."
+        )
         return 1
     print(f"desloppify: no new findings ({sum(current.values())} open, all in the baseline)")
     return 0

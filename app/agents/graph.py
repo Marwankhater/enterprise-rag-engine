@@ -63,7 +63,9 @@ def build_graph(nodes: AgentNodes, settings: Settings) -> Any:
     graph.add_conditional_edges("route_intent", _after_route, ["refuse", "retrieve_context"])
     graph.add_edge("retrieve_context", "grade_context")
     graph.add_conditional_edges(
-        "grade_context", partial(_after_grade, settings=settings), ["generate_with_citations", "rewrite_query", "refuse"]
+        "grade_context",
+        partial(_after_grade, settings=settings),
+        ["generate_with_citations", "rewrite_query", "refuse"],
     )
     graph.add_conditional_edges("generate_with_citations", _after_generate, ["refuse", "verify_hallucination"])
     graph.add_conditional_edges(
