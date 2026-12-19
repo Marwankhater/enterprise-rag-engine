@@ -57,7 +57,12 @@ class LLM(Protocol):
     ) -> LLMResult: ...
 
     def stream(
-        self, messages: list[dict[str, str]], *, model: str | None = None, max_tokens: int | None = None
+        self,
+        messages: list[dict[str, str]],
+        *,
+        model: str | None = None,
+        max_tokens: int | None = None,
+        usage_sink: list[dict[str, int]] | None = None,
     ) -> AsyncIterator[str]: ...
 
 
@@ -139,12 +144,26 @@ class OpenAICompatibleLLM:
         raise AssertionError("unreachable")
 
     async def stream(
-        self, messages: list[dict[str, str]], *, model: str | None = None, max_tokens: int | None = None
+        self,
+        messages: list[dict[str, str]],
+        *,
+        model: str | None = None,
+        max_tokens: int | None = None,
+        usage_sink: list[dict[str, int]] | None = None,
     ) -> AsyncIterator[str]:
         model = model or self.default_model
         kwargs = {**self._request(model, messages, max_tokens), "stream": True}
+        if usage_sink is not None:
+            kwargs["stream_options"] = {"include_usage": True}
         with span("llm.stream", model=model):
             response = await self.client.chat.completions.create(**kwargs)
             async for chunk in response:
                 if chunk.choices and (delta := chunk.choices[0].delta.content):
                     yield delta
+                elif usage_sink is not None and getattr(chunk, "usage", None):
+                    usage_sink.append(
+                        {
+                            "input_tokens": getattr(chunk.usage, "prompt_tokens", 0) or 0,
+                            "output_tokens": getattr(chunk.usage, "completion_tokens", 0) or 0,
+                        }
+                    )
