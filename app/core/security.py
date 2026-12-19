@@ -1,8 +1,12 @@
-"""API key authentication, per-principal rate limiting and the RBAC filter used by retrieval."""
+"""API key authentication, per-principal rate limiting, and the seam that decides what may be read.
+
+Authentication and the read rule both come from the configured AccessPolicy, so a host project
+that has its own identity or permission system replaces this module's default rather than editing
+it. Rate limiting stays here: it is about load, not about who may see what.
+"""
 
 from __future__ import annotations
 
-import hmac
 import time
 from typing import Annotated
 
@@ -10,20 +14,30 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader
 from redis.asyncio import Redis
 
-from app.core.config import AccessLevel, Principal, Settings, get_settings, hash_api_key
+from app.core.config import AccessLevel, Principal, Settings, get_settings
 from app.core.observability import principal_var
+from app.seams.base import AccessPolicy
+from app.seams.defaults import ApiKeyAccessPolicy
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
-def authenticate(raw_key: str | None, settings: Settings) -> Principal:
+def default_access_policy(settings: Settings | None = None) -> AccessPolicy:
+    return ApiKeyAccessPolicy(settings or get_settings())
+
+
+def authenticate(raw_key: str | None, settings: Settings, policy: AccessPolicy | None = None) -> Principal:
     if not raw_key:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing X-API-Key header")
-    digest = hash_api_key(raw_key)
-    for known, principal in settings.principals().items():
-        if hmac.compare_digest(known, digest):
-            return principal
-    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
+    principal = (policy or default_access_policy(settings)).authenticate(raw_key)
+    if principal is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
+    return principal
+
+
+def policy_for(request: Request) -> AccessPolicy:
+    services = getattr(request.app.state, "services", None)
+    return services.access_policy if services is not None else default_access_policy()
 
 
 async def current_principal(
@@ -31,7 +45,7 @@ async def current_principal(
     raw_key: Annotated[str | None, Depends(api_key_header)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> Principal:
-    principal = authenticate(raw_key, settings)
+    principal = authenticate(raw_key, settings, policy_for(request))
     principal_var.set(principal.name)
     request.state.principal = principal
     return principal
@@ -69,32 +83,13 @@ async def rate_limited(request: Request, principal: Annotated[Principal, Depends
     return principal
 
 
-def rbac_clause(alias: str = "c") -> str:
-    """SQL fragment that keeps only chunks the caller may read. Bind :clearance and :departments."""
-    return (
-        f"{alias}.access_level <= :clearance "
-        f"and ({alias}.department_id is null or {alias}.department_id = any(:departments))"
-    )
-
-
-def rbac_params(principal: Principal) -> dict[str, object]:
-    return {"clearance": int(principal.clearance), "departments": sorted(principal.departments)}
-
-
-def can_read(principal: Principal, department_id: str | None, access_level: int) -> bool:
-    """The same rule as rbac_clause, for checks done in Python (cache entries, tests)."""
-    return access_level <= principal.clearance and (department_id is None or department_id in principal.departments)
-
-
 __all__ = [
     "AccessLevel",
     "Principal",
     "RateLimiter",
     "authenticate",
-    "can_read",
     "current_principal",
+    "default_access_policy",
     "rate_limited",
-    "rbac_clause",
-    "rbac_params",
     "require_ingest",
 ]

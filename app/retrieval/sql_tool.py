@@ -1,11 +1,14 @@
-"""Read-only Text-to-SQL over the sales schema.
+"""Read-only Text-to-SQL over the structured source's schema.
 
 The model writes SQL; nothing it writes is trusted. Four independent layers stop a bad query:
   1. sqlglot parses it and only a single SELECT (or WITH ... SELECT) over allow-listed tables passes,
      with dangerous functions, SELECT INTO and row locks rejected, and a LIMIT forced on.
-  2. It runs as a database role that can only SELECT from the sales schema.
+  2. It runs as a database role that can only SELECT from the source's schema.
   3. The role defaults to read-only transactions, and the session sets READ ONLY explicitly too.
   4. A statement timeout bounds how long any query can run.
+
+The schema description, the allow list and the connection all come from the configured
+StructuredDataSource, so another project's database needs no change here.
 """
 
 from __future__ import annotations
@@ -17,13 +20,14 @@ from decimal import Decimal
 from typing import Any
 
 import sqlglot
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlglot import exp
 
 from app.agents.llm import LLM, LLMError
-from app.core.config import AccessLevel, Principal, Settings
+from app.core.config import Principal, Settings
 from app.core.observability import span
+from app.seams.base import StructuredDataSource
+from app.seams.defaults import PostgresSalesSource
 
 log = logging.getLogger(__name__)
 
@@ -129,17 +133,9 @@ def validate_sql(sql: str, *, schema: str, allowed_tables: list[str], max_rows: 
     return tree.sql(dialect="postgres")
 
 
-SCHEMA_DOC = """Schema `sales` (PostgreSQL). Monetary values are USD.
-customers(id, name, country, region 'US'|'EU', plan 'Starter'|'Pro'|'Enterprise', seats, created_at date)
-products(id, sku, name, category, unit_price)
-orders(id, customer_id -> customers.id, order_date date, billing 'monthly'|'annual',
-       status 'paid'|'refunded'|'cancelled', total)
-order_items(id, order_id -> orders.id, product_id -> products.id, quantity, unit_price)
-Revenue means the sum of orders.total where status = 'paid'."""
-
 SQL_PROMPT = """You write one PostgreSQL SELECT query that answers the question from this schema.
 {schema}
-Rules: read-only SELECT only, qualify tables with sales., no comments, at most {max_rows} rows,
+Rules: read-only SELECT only, qualify tables with {schema_name}., no comments, at most {max_rows} rows,
 use ISO dates. Reply with a JSON object: {{"sql": "...", "explanation": "one sentence"}}.
 If the question also asks about something outside the schema, such as a policy or a rule, ignore that
 part and write the query for the part the schema covers.
@@ -171,20 +167,30 @@ def _fmt(value: Any) -> str:
 
 
 class SQLTool:
-    MIN_CLEARANCE = AccessLevel.INTERNAL
-
-    def __init__(self, llm: LLM, settings: Settings, engine: AsyncEngine | None = None) -> None:
+    def __init__(self, llm: LLM, settings: Settings, source: StructuredDataSource | None = None) -> None:
         self.llm = llm
         self.settings = settings
-        url = settings.sql_tool_database_url or settings.database_url
-        self.engine = engine or create_async_engine(url, pool_size=3, max_overflow=2, pool_pre_ping=True)
+        self.source = source or PostgresSalesSource(settings)
+
+    @property
+    def engine(self) -> AsyncEngine | None:
+        """The built-in source's engine, when it has one. Host sources manage their own connections."""
+        return getattr(self.source, "engine", None)
 
     def allowed_for(self, principal: Principal) -> bool:
-        return principal.clearance >= self.MIN_CLEARANCE
+        return self.source.allowed_for(principal)
+
+    async def close(self) -> None:
+        await self.source.close()
 
     async def generate(self, question: str, error: str | None = None, previous: str | None = None) -> dict[str, Any]:
         messages = [
-            {"role": "system", "content": SQL_PROMPT.format(schema=SCHEMA_DOC, max_rows=self.settings.sql_max_rows)},
+            {
+                "role": "system",
+                "content": SQL_PROMPT.format(
+                    schema=self.source.describe(), schema_name=self.source.schema, max_rows=self.source.max_rows
+                ),
+            },
             {"role": "user", "content": question},
         ]
         if error and previous:
@@ -194,14 +200,7 @@ class SQLTool:
         return result.json()
 
     async def execute(self, sql: str) -> tuple[list[str], list[list[Any]]]:
-        async with self.engine.connect() as conn:
-            await conn.execute(text("set transaction read only"))
-            await conn.execute(text(f"set local statement_timeout = {int(self.settings.sql_timeout_ms)}"))
-            result = await conn.execute(text(sql))
-            columns = list(result.keys())
-            rows = [list(r) for r in result.fetchall()]
-            await conn.rollback()
-        return columns, rows
+        return await self.source.execute(sql)
 
     async def run(self, question: str, principal: Principal) -> SQLResult:
         if not self.allowed_for(principal):
@@ -221,9 +220,9 @@ class SQLTool:
                 try:
                     safe = validate_sql(
                         previous,
-                        schema=self.settings.sql_schema,
-                        allowed_tables=self.settings.sql_allowed_tables,
-                        max_rows=self.settings.sql_max_rows,
+                        schema=self.source.schema,
+                        allowed_tables=self.source.allowed_tables,
+                        max_rows=self.source.max_rows,
                     )
                 except UnsafeQuery as exc:
                     error = str(exc)
@@ -235,5 +234,5 @@ class SQLTool:
                 except Exception as exc:
                     error = re.sub(r"\s+", " ", str(getattr(exc, "orig", exc)))[:300]
                     continue
-                return SQLResult(question, safe, columns, rows, truncated=len(rows) >= self.settings.sql_max_rows)
+                return SQLResult(question, safe, columns, rows, truncated=len(rows) >= self.source.max_rows)
             return SQLResult(question, previous, error=error)

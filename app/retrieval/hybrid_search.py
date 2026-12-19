@@ -16,8 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Principal, Settings
 from app.core.observability import span
-from app.core.security import rbac_clause, rbac_params
+from app.core.security import default_access_policy
 from app.retrieval.embeddings import Embedder
+from app.seams.base import AccessPolicy
 
 _WORD = re.compile(r"[\w\-\.]+", re.UNICODE)
 _STOP = frozenset(
@@ -203,15 +204,15 @@ select p.id, p.document_id, doc.title, doc.source, p.heading_path, p.page_start,
 from parent_chunks p
 join documents doc on doc.id = p.document_id
 where p.id = any(:ids)
-  and doc.access_level <= :clearance
-  and (doc.department_id is null or doc.department_id = any(:departments))
+  and {acl}
 """
 
 
 class HybridSearcher:
-    def __init__(self, embedder: Embedder, settings: Settings) -> None:
+    def __init__(self, embedder: Embedder, settings: Settings, policy: AccessPolicy | None = None) -> None:
         self.embedder = embedder
         self.settings = settings
+        self.policy = policy or default_access_policy(settings)
 
     async def search_children(
         self, session: AsyncSession, question: str, principal: Principal, limit: int = 20, mode: str = "hybrid"
@@ -228,9 +229,9 @@ class HybridSearcher:
                 "n_sparse": self.settings.sparse_candidates,
                 "k": self.settings.rrf_k,
                 "limit": limit,
-                **rbac_params(principal),
+                **self.policy.sql_params(principal),
             }
-            rows = (await session.execute(text(_CANDIDATES_SQL.format(acl=rbac_clause("c"))), params)).all()
+            rows = (await session.execute(text(_CANDIDATES_SQL.format(acl=self.policy.sql_filter("c"))), params)).all()
         return [
             ChildHit(
                 child_id=str(r.id),
@@ -265,7 +266,12 @@ class HybridSearcher:
         ids = [uuid.UUID(pid) for pid, _ in ranked]
         rows = {
             str(r.id): r
-            for r in (await session.execute(text(_PARENTS_SQL), {"ids": ids, **rbac_params(principal)})).all()
+            for r in (
+                await session.execute(
+                    text(_PARENTS_SQL.format(acl=self.policy.sql_filter("doc"))),
+                    {"ids": ids, **self.policy.sql_params(principal)},
+                )
+            ).all()
         }
         blocks = []
         for pid, group in ranked:
