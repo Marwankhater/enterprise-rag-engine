@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from collections.abc import Iterator
@@ -38,6 +39,11 @@ class Event:
 
 class RAGClient:
     def __init__(self, base_url: str, api_key: str, *, timeout: float = 120.0) -> None:
+        # urlopen honours any scheme it knows, so a base_url of file:// would read a local path
+        # instead of calling the engine. Only the two schemes this client speaks get through.
+        scheme = urllib.parse.urlsplit(base_url).scheme.lower()
+        if scheme not in ("http", "https"):
+            raise ValueError(f"base_url must be http or https, got {scheme or 'no scheme'!r}: {base_url!r}")
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout
@@ -59,7 +65,7 @@ class RAGClient:
         if stream:
             request.add_header("Accept", "text/event-stream")
         try:
-            response = urllib.request.urlopen(request, timeout=self.timeout)
+            response = urllib.request.urlopen(request, timeout=self.timeout)  # nosec B310 - scheme checked in __init__
         except urllib.error.HTTPError as exc:
             raise RAGError(_detail(exc), exc.code) from exc
         except urllib.error.URLError as exc:
@@ -123,7 +129,7 @@ class RAGClient:
         request.add_header("X-API-Key", self.api_key)
         request.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:  # nosec B310 - scheme checked in __init__
                 return json.loads(response.read())
         except urllib.error.HTTPError as exc:
             raise RAGError(_detail(exc), exc.code) from exc
