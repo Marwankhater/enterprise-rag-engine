@@ -139,14 +139,17 @@ class MyAccessPolicy:
         self.settings = settings
 
     def authenticate(self, raw_key):
-        row = my_sessions.lookup(raw_key)          # your own store
+        row = my_sessions.lookup(raw_key)  # your own store
         return Principal(name=row.user, departments=frozenset(row.teams), clearance=row.level) if row else None
 
     def sql_filter(self, alias="c"):
         return f"{alias}.tenant_id = :tenant and {alias}.access_level <= :clearance"
 
     def sql_params(self, principal):
-        return {"tenant": principal.departments and next(iter(principal.departments)), "clearance": int(principal.clearance)}
+        return {
+            "tenant": principal.departments and next(iter(principal.departments)),
+            "clearance": int(principal.clearance),
+        }
 
     def can_read(self, principal, *, department_id, access_level):
         return department_id in principal.departments and access_level <= principal.clearance
