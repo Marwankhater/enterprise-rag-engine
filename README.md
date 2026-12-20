@@ -259,6 +259,12 @@ each stage, which is what the latency work below was measured with.
 
 Nobody can ingest a document above their own clearance or into a department they are not in.
 
+### MCP
+
+`python -m app.mcp_server` serves document search to MCP clients over stdio. It offers one tool,
+`search_documents`, and reads as the API key in `MCP_API_KEY`, so a client sees only what that key
+may read. Every search is written to the audit log.
+
 ## Results
 
 Retrieval on the 38 answerable single-turn cases of the golden set, from the `retrieval-eval` CI job
