@@ -81,6 +81,11 @@ class Settings(BaseSettings):
     child_chunk_overlap: int = 50
 
     # Retrieval
+    # index: HNSW and GIN first, permissions after. Fast, but how much work is done depends on
+    # restricted chunks near the question.
+    # exact: compare the question with the chunks the caller may read, and nothing else. Slower, for
+    # deployments where even that must not depend on them. See docs/existence-leak.md.
+    retrieval_scan: Literal["index", "exact"] = "index"
     dense_candidates: int = 30
     sparse_candidates: int = 30
     rrf_k: int = 60

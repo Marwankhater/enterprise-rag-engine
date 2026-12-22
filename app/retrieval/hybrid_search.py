@@ -1,8 +1,15 @@
-"""Hybrid retrieval in PostgreSQL: dense (pgvector HNSW) plus sparse (tsvector GIN), fused with RRF.
+"""Hybrid retrieval in PostgreSQL: dense (pgvector) plus sparse (tsvector), fused with RRF.
 
 Access control is part of both candidate queries' WHERE clause, so a chunk the caller cannot read
-is never ranked, never returned and never counted. Child chunks are matched; their parents are
-returned as context (small-to-big retrieval).
+is never returned. RETRIEVAL_SCAN decides when that filter runs:
+
+index   HNSW and GIN are walked first and PostgreSQL drops unreadable rows afterwards. The session's
+        hnsw.iterative_scan must stay on: without it, a list comes back short where restricted
+        chunks crowd the question, which tells the caller they exist (docs/existence-leak.md).
+exact   The readable chunks are selected first and only they are compared with the question, so the
+        work does not depend on restricted chunks near it either. Several times slower.
+
+Child chunks are matched; their parents are returned as context (small-to-big retrieval).
 """
 
 from __future__ import annotations
@@ -165,25 +172,60 @@ class ContextBlock:
         return f"[{self.title} | {where}]"
 
 
-_CANDIDATES_SQL = """
+_TERMS = """
+terms as (
+    select to_tsquery('simple', string_agg(quote_literal(lexeme), ' | ')) as q
+    from unnest(to_tsvector('simple', :qtext))
+)"""
+
+_INDEX_CANDIDATES = (
+    """
 with dense as (
     select c.id, row_number() over (order by c.embedding <=> cast(:qvec as vector)) as rnk
     from child_chunks c
     where {acl}
     order by c.embedding <=> cast(:qvec as vector)
     limit :n_dense
-),
-terms as (
-    select to_tsquery('simple', string_agg(quote_literal(lexeme), ' | ')) as q
-    from unnest(to_tsvector('simple', :qtext))
-),
+),"""
+    + _TERMS
+    + """,
 sparse as (
     select c.id, row_number() over (order by ts_rank_cd(c.tsv, t.q) desc) as rnk
     from child_chunks c, terms t
     where :use_sparse and c.tsv @@ t.q and {acl}
     order by ts_rank_cd(c.tsv, t.q) desc
     limit :n_sparse
+)"""
+)
+
+# MATERIALIZED is what makes this safe: without it the planner may push the ordering or the keyword
+# match back into an index, which visits hidden rows first.
+_EXACT_CANDIDATES = (
+    "\nwith"
+    + _TERMS
+    + """,
+readable as materialized (
+    select c.id, c.embedding <=> cast(:qvec as vector) as distance,
+           case when :use_sparse and c.tsv @@ t.q then ts_rank_cd(c.tsv, t.q) end as keyword_score
+    from child_chunks c cross join terms t
+    where {acl}
 ),
+dense as (
+    select id, row_number() over (order by distance) as rnk
+    from readable
+    order by distance
+    limit :n_dense
+),
+sparse as (
+    select id, row_number() over (order by keyword_score desc) as rnk
+    from readable
+    where keyword_score is not null
+    order by keyword_score desc
+    limit :n_sparse
+)"""
+)
+
+_FUSED = """,
 fused as (
     select coalesce(d.id, s.id) as id, d.rnk as dense_rank, s.rnk as sparse_rank,
            coalesce(1.0 / (:k + d.rnk), 0) + coalesce(1.0 / (:k + s.rnk), 0) as rrf
@@ -198,6 +240,8 @@ join documents doc on doc.id = c.document_id
 order by f.rrf desc
 limit :limit
 """
+
+_CANDIDATES_SQL = {"index": _INDEX_CANDIDATES + _FUSED, "exact": _EXACT_CANDIDATES + _FUSED}
 
 _PARENTS_SQL = """
 select p.id, p.document_id, doc.title, doc.source, p.heading_path, p.page_start, p.page_end, p.content
@@ -241,7 +285,8 @@ class HybridSearcher:
                 "limit": limit,
                 **self.policy.sql_params(principal),
             }
-            rows = (await session.execute(text(_CANDIDATES_SQL.format(acl=self.policy.sql_filter("c"))), params)).all()
+            sql = _CANDIDATES_SQL[self.settings.retrieval_scan].format(acl=self.policy.sql_filter("c"))
+            rows = (await session.execute(text(sql), params)).all()
         return [
             ChildHit(
                 child_id=str(r.id),
