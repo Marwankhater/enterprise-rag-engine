@@ -61,7 +61,7 @@ flowchart TB
 | Layout-aware ingestion | PDF headings from font sizes, tables kept whole as Markdown, DOCX heading styles and tables, page numbers kept for citations |
 | Parent and child chunks | Children of about 300 tokens are searched; their parent section of about 1500 tokens is what the model reads |
 | Hybrid retrieval | Dense (pgvector HNSW, cosine) and sparse (PostgreSQL full text, GIN) fused with Reciprocal Rank Fusion in one SQL query |
-| Document-level access control | Department and clearance level on every chunk, filtered inside the retrieval query before ranking |
+| Document-level access control | Department and clearance level on every chunk, filtered inside the retrieval query |
 | Reranking | Cross-encoder (`BAAI/bge-reranker-base` or a local fine-tuned checkpoint) on the top candidates |
 | Structured data | Text-to-SQL over a sales schema, behind four independent safety layers |
 | Agent | LangGraph state machine that rewrites follow-ups, routes between documents and SQL, grades the evidence, retries with a new query, cites, and verifies claims |
@@ -75,12 +75,13 @@ flowchart TB
 
 **Access control is part of retrieval, not a filter after it.** Each child chunk carries its
 document's `department_id` and `access_level`, and both candidate queries (dense and sparse) filter
-on them in `WHERE`. Filtering after ranking would return fewer results than asked for, and the
-ranking itself would be shaped by documents the user cannot see. pgvector's `hnsw.iterative_scan`
-keeps the HNSW scan going until enough rows pass the filter.
+on them in `WHERE`, so a chunk the user cannot see never reaches the ranking or the model. An HNSW
+index applies such a filter only after it has found the nearest rows, which can leave fewer results
+than asked for. pgvector's `hnsw.iterative_scan` keeps the scan going until enough rows pass.
 
 **A refusal does not reveal that a restricted document exists.** Asking about something you
-cannot read gets the same reply as asking about something that is not in the corpus.
+cannot read gets the same reply as asking about something that is not in the corpus. The length of a
+result list can give the same thing away, which is [measured below](#what-a-short-result-list-gives-away).
 
 **The answer streams while it is written, and a rejected draft is retracted.** Generation streams
 through the graph as custom events, so the first token reaches the reader in about a second instead
@@ -254,8 +255,8 @@ Self-hosted Langfuse: `docker compose --profile observability up -d` (fill the L
 | `GET` | `/health`, `/health/ready` | Liveness, and readiness of PostgreSQL and Redis |
 
 The event grammar, the fields of the final event and the error statuses are in
-[docs/api.md](docs/api.md). Every answer carries a `timings` object with the milliseconds spent in
-each stage, which is what the latency work below was measured with.
+[docs/api.md](docs/api.md). The milliseconds spent in each stage go to the server log, with the
+request id.
 
 Nobody can ingest a document above their own clearance or into a department they are not in.
 
@@ -315,12 +316,33 @@ the run above. Scores move between runs because the models answer differently ea
 faithfulness was 0.964, 0.933, 0.944 and 0.964 on the last four valid runs, and context recall
 0.929, 0.867, 0.878 and 0.878. Latency includes waiting on free-tier rate limits.
 
+## What a short result list gives away
+
+Permission filters are tested by looking for restricted text in the results. We tested something else:
+can a caller find out *that* restricted documents on a topic exist, without seeing any of them?
+
+![Results returned per topic, with the topic restricted and with the topic absent](docs/existence-leak.png)
+
+With pgvector's iterative scan off, the default before version 1.0.0, yes. Over 30 topics and 1,200
+searches:
+
+| | Iterative scan off | Iterative scan on (this engine) |
+|---|---|---|
+| Searches that came back short, topic restricted | **199 of 600** | 0 of 600 |
+| Searches that came back short, topic absent | 5 of 600 | 0 of 600 |
+| Telling the two apart from 10 questions (AUC, 0.5 is a coin toss) | **0.78** | 0.50 |
+
+One rule predicts it: a list is short when more than `ef_search - k` of the `ef_search` nearest chunks
+are ones the caller cannot read. Applied to the embeddings alone, without running the search, it called
+1,185 of the 1,200 searches correctly. The method, the limits, a strict `RETRIEVAL_SCAN=exact` mode and related work are in
+[docs/existence-leak.md](docs/existence-leak.md).
+
 ## Latency
 
 10.7 s at p50 was the reason this was not deployable. Measuring the stages rather than guessing:
-every answer now carries a `timings` object, and `benchmarks/latency.py` repeats the measurement over
-the golden set. On one CPU core with `BAAI/bge-reranker-base`, the real pgvector database and the real
-embeddings:
+the agent now records a `timings` object for every answer, and `benchmarks/latency.py` repeats the
+measurement over the golden set. On one CPU core with `BAAI/bge-reranker-base`, the real pgvector
+database and the real embeddings:
 
 | Stage | Measured |
 |---|---|
@@ -425,7 +447,7 @@ stand in for, is what should move it.
 ```bash
 pip install -e ".[dev]"             # add ".[models]" for local embeddings and the reranker
 docker compose up -d postgres redis
-pytest                              # 160 tests; the database tests skip if PostgreSQL is not reachable
+pytest                              # 176 tests; the database tests skip if PostgreSQL is not reachable
 ruff check . && ruff format --check .
 ```
 

@@ -1,0 +1,35 @@
+[
+ {
+  "readable_chunks": 1000,
+  "index": {
+   "p50_ms": 100.9,
+   "min_ms": 62.7
+  },
+  "exact": {
+   "p50_ms": 170.8,
+   "min_ms": 93.6
+  }
+ },
+ {
+  "readable_chunks": 5000,
+  "index": {
+   "p50_ms": 203.8,
+   "min_ms": 156.9
+  },
+  "exact": {
+   "p50_ms": 397.4,
+   "min_ms": 328.5
+  }
+ },
+ {
+  "readable_chunks": 20000,
+  "index": {
+   "p50_ms": 257.5,
+   "min_ms": 170.2
+  },
+  "exact": {
+   "p50_ms": 1747.6,
+   "min_ms": 1230.4
+  }
+ }
+]
