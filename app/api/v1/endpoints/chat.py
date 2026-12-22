@@ -3,7 +3,7 @@
 Events, in order:
   status  {"step": "...", "label": "..."}   one per graph step (or "cache_hit")
   token   {"text": "..."}                   the answer, sent only after it passed verification
-  final   {...}                             message id, citations, intent, refusal, timings, usage
+  final   {...}                             message id, citations, intent, refusal, usage
   error   {"detail": "..."}                 if something failed after the stream started
 """
 
@@ -63,7 +63,6 @@ class ChatResponse(BaseModel):
     cached: bool
     latency_ms: float
     usage: dict[str, int]
-    timings: dict[str, float] = Field(default_factory=dict)
 
 
 async def load_history(services: Services, session_id: str, principal: Principal) -> list[Message]:
@@ -95,7 +94,7 @@ async def save_turn(
             role="assistant",
             created_at=asked_at + timedelta(milliseconds=1),
             content=result["answer"],
-            meta={k: result[k] for k in ("citations", "intent", "refusal", "cached", "latency_ms", "usage", "timings")},
+            meta={k: result[k] for k in ("citations", "intent", "refusal", "cached", "latency_ms", "usage")},
         )
         session.add(assistant)
         session.add(
@@ -212,7 +211,13 @@ async def run_chat(services: Services, principal: Principal, request: ChatReques
         )
     log.info(
         "chat answered",
-        extra={"intent": result["intent"], "refusal": result["refusal"], "latency_ms": result["latency_ms"], **usage},
+        extra={
+            "intent": result["intent"],
+            "refusal": result["refusal"],
+            "latency_ms": result["latency_ms"],
+            "timings": result["timings"],
+            **usage,
+        },
     )
     yield "final", {"session_id": session_id, **result}
 
@@ -235,6 +240,9 @@ async def chat(
     async def events() -> AsyncIterator[dict[str, str]]:
         try:
             async for event, data in run_chat(services, principal, body):
+                # Stage timings go to the log only. A precaution: search time depends a little on documents
+                # the caller cannot read (docs/existence-leak.md).
+                data.pop("timings", None)
                 yield {"event": event, "data": json.dumps(data, ensure_ascii=False, default=str)}
         except Exception:
             log.exception("chat stream failed")

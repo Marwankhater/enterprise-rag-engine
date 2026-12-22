@@ -94,11 +94,12 @@ async def test_streamed_chat_then_cache_then_feedback(client: httpx.AsyncClient)
     draft = "".join(d["text"] for name, d in first if name == "token")
     # The final answer is the draft with its [1] markers resolved to the source label.
     assert final["answer"].startswith(draft.split("[1]")[0].strip()[:25])
-    assert final["timings"]["generate_with_citations"] > 0
+    assert "timings" not in final
 
     second = sse((await client.post("/api/v1/chat", json=question, headers=ENGINEER)).text)
     assert second[0] == ("status", second[0][1]) and second[0][1]["step"] == "cache_hit"
     assert second[-1][1]["cached"] is True and second[-1][1]["answer"] == final["answer"]
+    assert "timings" not in second[-1][1]
 
     vote = await client.post(
         "/api/v1/feedback",
@@ -119,6 +120,7 @@ async def test_json_mode_and_history(client: httpx.AsyncClient) -> None:
     assert reply.status_code == 200 and reply.json()["session_id"] == "session-123"
     history = (await client.get("/api/v1/chat/session-123/history", headers=ENGINEER)).json()
     assert [m["role"] for m in history] == ["user", "assistant"]
+    assert "timings" not in reply.json() and "timings" not in history[1]["meta"]
     assert (await client.get("/api/v1/chat/session-123/history", headers=VISITOR)).status_code == 404
 
 
