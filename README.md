@@ -68,7 +68,7 @@ flowchart TB
 | Streaming | Server-Sent Events: progress for each step, then the answer once it has passed verification |
 | Semantic cache | Redis Stack vector search, scoped by permission set and invalidated on every ingest |
 | Observability | JSON logs with request and trace ids, OpenTelemetry spans with model token usage, Langfuse compatible |
-| Evaluation | 62-case golden set, retrieval metrics on every push, Ragas faithfulness and context recall as a CI gate |
+| Evaluation | 62-case golden set, a retrieval gate (hit@5 and access leaks) on every push, a Ragas gate run on demand |
 | Active learning | Answer ratings are stored with the passages used, and become training data for the reranker |
 
 ## Design decisions
@@ -384,12 +384,14 @@ python -m ml_pipeline.evaluate_rag end-to-end --gate    # Ragas plus refusal, SQ
 The retrieval stage compares dense only, sparse only, hybrid, and hybrid with the reranker, and
 counts access-control leaks. The end-to-end stage runs the agent on every case and reports Ragas
 faithfulness, context recall and answer relevancy, refusal accuracy, SQL accuracy, citation rate,
-latency and tokens. With `--gate` it fails when faithfulness is below 0.85, context recall below
+latency and tokens. With `--gate` the retrieval stage fails when the served search drops below
+hit@5 0.95 or leaks a document, and the end-to-end stage fails when faithfulness is below 0.85, context recall below
 0.80, refusal accuracy below 0.85, or any citation comes from a document the asker cannot read.
 
-In CI, `test` and `retrieval-eval` run on every push. `quality-gate` runs when the repository has
-an `LLM_API_KEY` secret; by default it scores a fixed, category-balanced sample of 24 cases to stay
-within free-tier rate limits, and a manual run can score all 62.
+In CI, `test` and `retrieval-eval` run on every push and need no model provider. `quality-gate` is
+started by hand (Actions, Run workflow): one run makes more model calls than a free provider tier
+allows in a day. It needs an `LLM_API_KEY` secret and scores a category-balanced sample of 24 cases
+by default, or all 62. The end-to-end figures above are from the run linked there.
 
 ## Fine-tuning the reranker
 

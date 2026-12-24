@@ -59,6 +59,8 @@ THRESHOLDS = {
     # that must not pass as a careful agent.
     "answer_rate": float(os.environ.get("GATE_ANSWER_RATE", "0.60")),
     "rbac_leaks": 0,
+    # retrieval stage, no model calls: the reranked search must keep the answering passage in the top five
+    "hit@5": float(os.environ.get("GATE_HIT5", "0.95")),
 }
 
 
@@ -387,6 +389,17 @@ def check_gate(scores: dict[str, Any]) -> list[str]:
     return failures
 
 
+def check_retrieval_gate(payload: dict[str, Any]) -> list[str]:
+    failures = []
+    # the last mode is the one served: hybrid, then the reranker when it is on
+    hit5 = list(payload["modes"].values())[-1]["hit@5"]
+    if hit5 < THRESHOLDS["hit@5"]:
+        failures.append(f"hit@5 {hit5:.3f} < {THRESHOLDS['hit@5']:.2f}")
+    if payload["rbac_leaks"]:
+        failures.append(f"{len(payload['rbac_leaks'])} access-control leak(s)")
+    return failures
+
+
 # Reports -------------------------------------------------------------------------------------
 
 
@@ -463,7 +476,11 @@ def main() -> int:
     if args.stage == "retrieval":
         payload = asyncio.run(evaluate_retrieval(settings, embedder, reranker))
         print(write_report("retrieval_eval", payload).read_text())
-        return 1 if args.gate and payload["rbac_leaks"] else 0
+        failures = check_retrieval_gate(payload)
+        if args.gate and failures:
+            print("Retrieval gate failed: " + "; ".join(failures), file=sys.stderr)
+            return 1
+        return 0
 
     rows = asyncio.run(run_agent_cases(settings, embedder, reranker, args.sample))
     scores = deterministic_scores(rows)
