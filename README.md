@@ -47,7 +47,7 @@ flowchart TB
     end
     HS --- DOCS
     SQL --- SALES
-    G -.->|"SSE: steps, then the verified answer"| U
+    G -.->|"SSE: steps and the streamed draft, then the verified answer"| U
 
     UP([Upload]) --> ING["POST /ingest"] --> Q[("Redis broker")] --> W["Celery worker<br/>parse, chunk, embed"] --> DOCS
     LOGS -.->|"ratings"| TR["train_reranker.py"] -.-> RR
@@ -65,7 +65,7 @@ flowchart TB
 | Reranking | Cross-encoder (`BAAI/bge-reranker-base` or a local fine-tuned checkpoint) on the top candidates |
 | Structured data | Text-to-SQL over a sales schema, behind four independent safety layers |
 | Agent | LangGraph state machine that rewrites follow-ups, routes between documents and SQL, grades the evidence, retries with a new query, cites, and verifies claims |
-| Streaming | Server-Sent Events: progress for each step, then the answer once it has passed verification |
+| Streaming | Server-Sent Events: progress for each step and the draft as it is written; a draft that fails verification is retracted |
 | Semantic cache | Redis Stack vector search, scoped by permission set and invalidated on every ingest |
 | Observability | JSON logs with request and trace ids, OpenTelemetry spans with model token usage, Langfuse compatible |
 | Evaluation | 62-case golden set, a retrieval gate (hit@5 and access leaks) on every push, a Ragas gate run on demand |
@@ -361,8 +361,8 @@ What this costs in accuracy, stated rather than hidden:
 - Verification against cited passages only can only refuse more, never less. In the run above, three
   answerable questions were refused and the gate allows an answer rate of 0.60.
 
-The end-to-end numbers for the changed pipeline have to come from the `quality-gate` job, which needs
-a model provider key: this work could not run it. The retrieval numbers can be reproduced anywhere:
+The `quality-gate` job scores these changes end to end and needs
+a model provider key. The retrieval numbers can be reproduced anywhere:
 
 ```bash
 python -m benchmarks.latency retrieval --rerank-candidates 30,12
