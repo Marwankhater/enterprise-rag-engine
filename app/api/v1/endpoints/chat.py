@@ -2,7 +2,7 @@
 
 Events, in order:
   status  {"step": "...", "label": "..."}   one per graph step (or "cache_hit")
-  token   {"text": "..."}                   the answer, sent only after it passed verification
+  token   {"text": "..."}                   draft text as written; "reset" retracts a failed draft
   final   {...}                             message id, citations, intent, refusal, timings, usage
   error   {"detail": "..."}                 if something failed after the stream started
 """
@@ -129,12 +129,14 @@ async def run_chat(services: Services, principal: Principal, request: ChatReques
     timings["history"] = round((time.perf_counter() - step_started) * 1000, 1)
     question = request.question.strip()
     vector: list[float] | None = None
+    epoch: str | None = None
 
     with span("chat", session_id=session_id, first_turn=not history):
         if not history:
             step_started = time.perf_counter()
             vector = await services.embedder.embed_query(question)
             timings["cache.embed"] = round((time.perf_counter() - step_started) * 1000, 1)
+            epoch = await services.cache.epoch()
             step_started = time.perf_counter()
             hit = await services.cache.lookup(principal, question, vector)
             timings["cache.lookup"] = round((time.perf_counter() - step_started) * 1000, 1)
@@ -206,9 +208,10 @@ async def run_chat(services: Services, principal: Principal, request: ChatReques
     result["message_id"] = await save_turn(services, session_id, principal, question, result)
     result["timings"]["persist"] = round((time.perf_counter() - step_started) * 1000, 1)
     result["latency_ms"] = round((time.perf_counter() - started) * 1000, 1)
-    if vector is not None and not result["refusal"]:
+    # Figures read from the database can change without an ingest, so those answers are never cached.
+    if vector is not None and not result["refusal"] and final.get("sql_result") is None:
         await services.cache.store(
-            principal, question, vector, {k: result[k] for k in ("answer", "citations", "intent", "refusal")}
+            principal, question, vector, {k: result[k] for k in ("answer", "citations", "intent", "refusal")}, epoch
         )
     log.info(
         "chat answered",

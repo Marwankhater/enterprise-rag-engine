@@ -7,8 +7,8 @@
 
 A question-answering service for company knowledge. It answers from documents (PDF, Word,
 Markdown, text) and from a SQL database in the same conversation, and only ever uses what the person
-asking is allowed to see. Every answer cites its sources and is checked against them before it is
-sent; when the evidence is not there, it says so instead of guessing.
+asking is allowed to see. Every answer cites its sources and is checked against them, and a streamed
+draft that fails the check is retracted; when the evidence is not there, it says so instead of guessing.
 
 The whole stack runs on free components: local embedding and reranking models, PostgreSQL, Redis,
 Celery, and any OpenAI-compatible model endpoint (the Groq free tier by default, or a local Ollama).

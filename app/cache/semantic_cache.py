@@ -109,7 +109,7 @@ class SemanticCache:
                 "COSINE",
             )
 
-    async def _epoch(self) -> str:
+    async def epoch(self) -> str:
         value = await self.redis.get(EPOCH_KEY)
         return (value.decode() if isinstance(value, bytes) else value) or "0"
 
@@ -125,7 +125,7 @@ class SemanticCache:
         with span("cache.lookup") as current:
             try:
                 hit = await (self._lookup_search if await self._has_search() else self._lookup_list)(
-                    self.policy.cache_scope(principal), await self._epoch(), vector
+                    self.policy.cache_scope(principal), await self.epoch(), vector
                 )
             except Exception:
                 log.warning("cache lookup failed", exc_info=True)
@@ -181,11 +181,19 @@ class SemanticCache:
             return None
         return CacheHit(best[1]["question"], best[0], best[1]["payload"])
 
-    async def store(self, principal: Principal, question: str, vector: list[float], payload: dict[str, Any]) -> None:
+    async def store(
+        self,
+        principal: Principal,
+        question: str,
+        vector: list[float],
+        payload: dict[str, Any],
+        epoch: str | None = None,
+    ) -> None:
+        """`epoch` is the one read before retrieval, so an ingest during the answer leaves it stale."""
         if not self.enabled:
             return
         try:
-            epoch = await self._epoch()
+            epoch = epoch or await self.epoch()
             blob = self._blob(vector)
             if await self._has_search():
                 key = f"{PREFIX}{uuid.uuid4().hex}"

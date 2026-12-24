@@ -102,3 +102,29 @@ async def test_rejected_query_gets_one_repair_attempt(migrated: None) -> None:
         assert "rejected" in repair_prompt
     finally:
         await tool.engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "with api_keys as (select * from api_keys) select * from api_keys",
+        "with a as (select * from api_keys), api_keys as (select 1) select * from a",
+        'with "API_KEYS" as (select 1) select * from api_keys',
+        "select * from (with api_keys as (select 1) select * from api_keys) s, api_keys",
+    ],
+)
+def test_a_cte_name_does_not_open_a_real_table(sql: str) -> None:
+    with pytest.raises(UnsafeQuery, match="api_keys is not allowed"):
+        validate_sql(sql, **RULES)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "with t as (select * from orders), u as (select * from t) select * from u",
+        "with recursive t as (select 1 as n union all select n + 1 from t where n < 3) select * from t",
+        "with t as (select * from orders) select * from orders where total in (select total from t)",
+    ],
+)
+def test_ctes_in_scope_still_pass(sql: str) -> None:
+    validate_sql(sql, **RULES)

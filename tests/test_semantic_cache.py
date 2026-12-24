@@ -51,6 +51,14 @@ async def test_ingest_invalidates_previous_answers(redis: Redis) -> None:
     assert await cache.lookup(EMPLOYEE, QUESTION, await EMBED.embed_query(QUESTION)) is None
 
 
+async def test_ingest_during_an_answer_leaves_it_stale(redis: Redis) -> None:
+    cache = await _cache(redis)
+    epoch = await cache.epoch()
+    await cache.invalidate()
+    await cache.store(EMPLOYEE, QUESTION, await EMBED.embed_query(QUESTION), {"answer": "old"}, epoch)
+    assert await cache.lookup(EMPLOYEE, QUESTION, await EMBED.embed_query(QUESTION)) is None
+
+
 @pytest.mark.skipif(
     not os.environ.get("TEST_REDIS_STACK_URL"),
     reason="set TEST_REDIS_STACK_URL (database 0: RediSearch indexes only live there)",
