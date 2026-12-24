@@ -162,6 +162,8 @@ class Settings(BaseSettings):
                 missing.append("API_KEYS")
             if self.embedding_backend == "hashing":
                 missing.append("a real EMBEDDING_BACKEND (hashing is for tests only)")
+            if not self.sql_tool_database_url:
+                missing.append("SQL_TOOL_DATABASE_URL (a role that can only read the sales schema)")
             if missing:
                 raise ValueError("Missing production settings: " + ", ".join(missing))
         return self

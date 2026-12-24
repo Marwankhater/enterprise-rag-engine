@@ -89,6 +89,35 @@ FORBIDDEN_FUNCTIONS = frozenset(
 )
 
 
+def _folded(node: exp.Expression) -> str:
+    """The name as PostgreSQL resolves it: quoted keeps its case, unquoted is lower case."""
+    if not isinstance(node, exp.Identifier):
+        return node.name.lower()
+    return node.name if node.quoted else node.name.lower()
+
+
+def _is_cte_reference(table: exp.Table, name: str) -> bool:
+    """True only when a CTE of that name is in scope here.
+
+    A CTE cannot see itself (unless RECURSIVE) or later ones, so the same name inside it is the
+    real table and has to pass the allow-list.
+    """
+    node: exp.Expression = table
+    while (parent := node.parent) is not None:
+        if isinstance(parent, exp.With):
+            position = next(i for i, cte in enumerate(parent.expressions) if cte is node)
+            visible = parent.expressions[: position + bool(parent.args.get("recursive"))]
+        elif not isinstance(node, exp.With):
+            clause = next((v for v in parent.args.values() if isinstance(v, exp.With)), None)
+            visible = clause.expressions if clause else []
+        else:
+            visible = []
+        if any(_folded(cte.args["alias"].this) == name for cte in visible):
+            return True
+        node = parent
+    return False
+
+
 def validate_sql(sql: str, *, schema: str, allowed_tables: list[str], max_rows: int) -> str:
     """Return a safe, LIMIT-bounded version of `sql` or raise UnsafeQuery with the reason."""
     cleaned = sql.strip().rstrip(";").strip()
@@ -111,13 +140,12 @@ def validate_sql(sql: str, *, schema: str, allowed_tables: list[str], max_rows: 
             name = (node.name if isinstance(node, exp.Anonymous) else node.sql_name()).lower()
             if name in FORBIDDEN_FUNCTIONS or name.startswith("pg_"):
                 raise UnsafeQuery(f"function {name} is not allowed")
-    cte_names = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
     allowed = {t.lower() for t in allowed_tables}
     for table in tree.find_all(exp.Table):
-        name, db = table.name.lower(), (table.db or "").lower()
+        name, db = _folded(table.this), (table.db or "").lower()
         if not name:
             raise UnsafeQuery("table functions are not allowed")
-        if not db and name in cte_names:
+        if not db and _is_cte_reference(table, name):
             continue
         if db not in ("", schema.lower()) or table.catalog:
             raise UnsafeQuery(f"schema {db or table.catalog} is not allowed")
