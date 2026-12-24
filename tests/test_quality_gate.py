@@ -1,6 +1,6 @@
 import math
 
-from ml_pipeline.evaluate_rag import check_gate, check_retrieval_gate
+from ml_pipeline.gates import check_gate, check_retrieval_gate
 
 GOOD = {
     "faithfulness": 0.93,
