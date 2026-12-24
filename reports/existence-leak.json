@@ -1,0 +1,286 @@
+{
+ "topics": 30,
+ "readable_chunks": 6641,
+ "of_which_filler": 5000,
+ "hidden_chunks_per_topic": {
+  "_pydecimal": 148,
+  "_pyio": 51,
+  "asyncio": 225,
+  "codecs": 33,
+  "collections": 32,
+  "doctest": 43,
+  "email": 210,
+  "encodings": 84,
+  "http": 88,
+  "imaplib": 43,
+  "importlib": 170,
+  "inspect": 68,
+  "ipaddress": 68,
+  "logging": 168,
+  "multiprocessing": 84,
+  "nntplib": 33,
+  "pathlib": 40,
+  "pdb": 37,
+  "pydoc": 30,
+  "statistics": 30,
+  "tarfile": 56,
+  "threading": 47,
+  "tkinter": 471,
+  "turtle": 140,
+  "typing": 47,
+  "unittest": 109,
+  "urllib": 61,
+  "xml": 147,
+  "xmlrpc": 32,
+  "zipfile": 32
+ },
+ "worlds": 4,
+ "arms": {
+  "index": {
+   "auc": {
+    "missing": {
+     "1": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     },
+     "3": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     },
+     "10": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     }
+    },
+    "latency_ms": {
+     "1": {
+      "auc": 0.497,
+      "low": 0.433,
+      "high": 0.565
+     },
+     "3": {
+      "auc": 0.483,
+      "low": 0.435,
+      "high": 0.533
+     },
+     "10": {
+      "auc": 0.51,
+      "low": 0.453,
+      "high": 0.564
+     }
+    },
+    "pages": {
+     "1": {
+      "auc": 0.53,
+      "low": 0.424,
+      "high": 0.641
+     },
+     "3": {
+      "auc": 0.553,
+      "low": 0.451,
+      "high": 0.666
+     },
+     "10": {
+      "auc": 0.546,
+      "low": 0.436,
+      "high": 0.659
+     }
+    },
+    "discarded": {
+     "1": {
+      "auc": 0.914,
+      "low": 0.862,
+      "high": 0.961
+     },
+     "3": {
+      "auc": 0.965,
+      "low": 0.928,
+      "high": 0.993
+     },
+     "10": {
+      "auc": 0.961,
+      "low": 0.918,
+      "high": 0.994
+     }
+    }
+   },
+   "recall@30": 0.986,
+   "short_lists": {
+    "restricted": 0,
+    "absent": 0
+   },
+   "predicted_short": 199,
+   "predicted_and_short": 0,
+   "questions": 1200,
+   "latency_p50_ms": 48.4,
+   "used_hnsw": 1.0
+  },
+  "index, one pass": {
+   "auc": {
+    "missing": {
+     "1": {
+      "auc": 0.675,
+      "low": 0.594,
+      "high": 0.76
+     },
+     "3": {
+      "auc": 0.737,
+      "low": 0.656,
+      "high": 0.818
+     },
+     "10": {
+      "auc": 0.784,
+      "low": 0.7,
+      "high": 0.863
+     }
+    },
+    "latency_ms": {
+     "1": {
+      "auc": 0.467,
+      "low": 0.415,
+      "high": 0.52
+     },
+     "3": {
+      "auc": 0.458,
+      "low": 0.401,
+      "high": 0.519
+     },
+     "10": {
+      "auc": 0.526,
+      "low": 0.475,
+      "high": 0.574
+     }
+    },
+    "pages": {
+     "1": {
+      "auc": 0.259,
+      "low": 0.176,
+      "high": 0.34
+     },
+     "3": {
+      "auc": 0.171,
+      "low": 0.087,
+      "high": 0.248
+     },
+     "10": {
+      "auc": 0.132,
+      "low": 0.065,
+      "high": 0.206
+     }
+    },
+    "discarded": {
+     "1": {
+      "auc": 0.914,
+      "low": 0.862,
+      "high": 0.961
+     },
+     "3": {
+      "auc": 0.965,
+      "low": 0.928,
+      "high": 0.993
+     },
+     "10": {
+      "auc": 0.961,
+      "low": 0.918,
+      "high": 0.994
+     }
+    }
+   },
+   "recall@30": 0.92,
+   "short_lists": {
+    "restricted": 199,
+    "absent": 5
+   },
+   "predicted_short": 199,
+   "predicted_and_short": 194,
+   "questions": 1200,
+   "latency_p50_ms": 48.6,
+   "used_hnsw": 1.0
+  },
+  "exact": {
+   "auc": {
+    "missing": {
+     "1": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     },
+     "3": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     },
+     "10": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     }
+    },
+    "latency_ms": {
+     "1": {
+      "auc": 0.522,
+      "low": 0.438,
+      "high": 0.603
+     },
+     "3": {
+      "auc": 0.553,
+      "low": 0.476,
+      "high": 0.626
+     },
+     "10": {
+      "auc": 0.586,
+      "low": 0.516,
+      "high": 0.648
+     }
+    },
+    "pages": {
+     "1": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     },
+     "3": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     },
+     "10": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     }
+    },
+    "discarded": {
+     "1": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     },
+     "3": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     },
+     "10": {
+      "auc": 0.5,
+      "low": 0.5,
+      "high": 0.5
+     }
+    }
+   },
+   "recall@30": 1.0,
+   "short_lists": {
+    "restricted": 0,
+    "absent": 0
+   },
+   "predicted_short": 199,
+   "predicted_and_short": 0,
+   "questions": 1200,
+   "latency_p50_ms": 249.2,
+   "used_hnsw": 0.0
+  }
+ }
+}

@@ -97,7 +97,7 @@ class RAGClient:
                         name = None
 
     def ask(self, question: str, session_id: str | None = None) -> dict[str, Any]:
-        """The final object of one answer: answer, citations, intent, refusal, usage, timings."""
+        """The final object of one answer: answer, citations, intent, refusal, usage."""
         final: dict[str, Any] | None = None
         for event in self.stream(question, session_id):
             if event.name == "error":

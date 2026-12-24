@@ -52,15 +52,15 @@ answer. Anything a reader keeps must therefore come from `final.answer`, not fro
   "refusal": null,
   "cached": false,
   "latency_ms": 2140.5,
-  "usage": {"input_tokens": 3120, "output_tokens": 96},
-  "timings": {"retrieve.embed": 108.4, "retrieve.search": 31.2, "retrieve.rerank": 3350.7}
+  "usage": {"input_tokens": 3120, "output_tokens": 96}
 }
 ```
 
 `refusal` is null when the engine answered, and otherwise one of `out_of_scope`, `not_found`,
 `unverified`, `error`. A refusal is a normal answer: `answer` holds the sentence to show, and
-`citations` is empty. `timings` holds the milliseconds spent in each stage, for whoever is watching
-the deployment.
+`citations` is empty. The time spent in each stage is written to the server log with the request id and
+is not part of the answer, because search time can say something about documents the caller may not
+read ([existence-leak.md](existence-leak.md)).
 
 With `"stream": false` the body is the same object as `final`, plus the same fields.
 

@@ -1,0 +1,176 @@
+[
+ {
+  "hidden_chunks": 0,
+  "index": {
+   "returned": 0,
+   "extra_pages": 0,
+   "samples": [
+    -6,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "exact": {
+   "returned": 0,
+   "extra_pages": 0,
+   "samples": [
+    0,
+    0,
+    -15,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "hidden_chunks": 1,
+  "index": {
+   "returned": 0,
+   "extra_pages": 1,
+   "samples": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "exact": {
+   "returned": 0,
+   "extra_pages": 0,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "hidden_chunks": 2,
+  "index": {
+   "returned": 0,
+   "extra_pages": 1,
+   "samples": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  },
+  "exact": {
+   "returned": 0,
+   "extra_pages": 0,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "hidden_chunks": 5,
+  "index": {
+   "returned": 0,
+   "extra_pages": 2,
+   "samples": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  "exact": {
+   "returned": 0,
+   "extra_pages": 0,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "hidden_chunks": 20,
+  "index": {
+   "returned": 0,
+   "extra_pages": 3,
+   "samples": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  "exact": {
+   "returned": 0,
+   "extra_pages": 0,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "hidden_chunks": 100,
+  "index": {
+   "returned": 0,
+   "extra_pages": 10,
+   "samples": [
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10
+   ]
+  },
+  "exact": {
+   "returned": 0,
+   "extra_pages": 0,
+   "samples": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ }
+]

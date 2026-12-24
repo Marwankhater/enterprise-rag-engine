@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 import pytest
+from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.db.session import get_sessionmaker
@@ -55,8 +56,8 @@ ENGINEER = principal("engineer", ("engineering",), "internal")
 VISITOR = principal("visitor", clearance="public")
 
 
-async def search(who, question, mode="hybrid", limit=10):
-    settings = get_settings()
+async def search(who, question, mode="hybrid", limit=10, scan="index"):
+    settings = get_settings().model_copy(update={"retrieval_scan": scan})
     searcher = HybridSearcher(build_embedder(settings), settings)
     async with get_sessionmaker()() as session:
         return await searcher.search_children(session, question, who, limit=limit, mode=mode)
@@ -117,3 +118,57 @@ async def test_parents_are_loaded_with_access_checks(corpus: dict[str, str]) -> 
         assert await searcher.parents_for(session, hits, VISITOR, max_parents=3) == [] or all(
             b.source == "product-faq.txt" for b in await searcher.parents_for(session, hits, VISITOR, 3)
         )
+
+
+# What a caller cannot read must not show, in the result or in the work ------------------------
+
+
+@pytest.mark.parametrize(("scan", "walks_index"), [("exact", False), ("index", True)])
+async def test_exact_scan_never_walks_an_index_that_holds_hidden_rows(
+    corpus: dict[str, str], monkeypatch: pytest.MonkeyPatch, scan: str, walks_index: bool
+) -> None:
+    settings = get_settings().model_copy(update={"retrieval_scan": scan})
+    searcher = HybridSearcher(build_embedder(settings), settings)
+    async with get_sessionmaker()() as session:
+        # Take the cheap plans away, so an index is used wherever the statement allows one. Nothing is
+        # committed, so the index is back when the session closes.
+        await session.execute(text("drop index ix_child_chunks_acl"))
+        for option in ("enable_seqscan", "enable_sort"):
+            await session.execute(text(f"set local {option} = off"))
+        execute, plan = session.execute, []
+
+        async def explain_first(statement, params):
+            plan.extend(row[0] for row in await execute(text(f"explain {statement.text}"), params))
+            return await execute(statement, params)
+
+        monkeypatch.setattr(session, "execute", explain_first)
+        await searcher.search_children(session, "on-call rotation", VISITOR)
+    for index in ("ix_child_chunks_embedding_hnsw", "ix_child_chunks_tsv"):
+        assert any(index in line for line in plan) is walks_index
+
+
+async def test_iterative_scan_stays_on(corpus: dict[str, str]) -> None:
+    """Without it, short lists tell a caller where restricted documents are (docs/existence-leak.md)."""
+    async with get_sessionmaker()() as session:
+        await session.execute(text("select '[1]'::vector"))  # loads pgvector, which validates the setting
+        assert (await session.execute(text("show hnsw.iterative_scan"))).scalar() == "relaxed_order"
+
+
+@pytest.mark.parametrize("scan", ["index", "exact"])
+async def test_removing_unreadable_documents_changes_nothing_for_the_caller(corpus: dict[str, str], scan: str) -> None:
+    questions = ("on-call rotation postmortem", "paid parental leave weeks", "AES-256")
+
+    async def view() -> list[list[tuple]]:
+        return [
+            [
+                (h.child_id, h.dense_rank, h.sparse_rank, h.rrf_score)
+                for h in await search(VISITOR, q, limit=50, scan=scan)
+            ]
+            for q in questions
+        ]
+
+    before = await view()
+    async with get_sessionmaker()() as session:
+        await session.execute(text("delete from documents where access_level > 0"))
+        await session.commit()
+    assert before == await view()
