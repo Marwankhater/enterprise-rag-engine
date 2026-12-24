@@ -26,7 +26,6 @@ import argparse
 import asyncio
 import concurrent.futures
 import json
-import math
 import os
 import random
 import re
@@ -48,18 +47,9 @@ from app.retrieval.embeddings import Embedder, build_embedder
 from app.retrieval.hybrid_search import ChildHit, HybridSearcher
 from app.retrieval.reranker import PassthroughReranker, Reranker, build_reranker, rerank
 from ml_pipeline._paths import GOLDEN, ROOT, atomic_write_text
+from ml_pipeline.gates import THRESHOLDS, check_gate, check_retrieval_gate
 
 REPORTS = ROOT / "reports"
-
-THRESHOLDS = {
-    "faithfulness": float(os.environ.get("GATE_FAITHFULNESS", "0.85")),
-    "context_recall": float(os.environ.get("GATE_CONTEXT_RECALL", "0.80")),
-    "refusal_accuracy": float(os.environ.get("GATE_REFUSAL_ACCURACY", "0.85")),
-    # A run where the model provider failed (rate limits, outages) refuses nearly everything;
-    # that must not pass as a careful agent.
-    "answer_rate": float(os.environ.get("GATE_ANSWER_RATE", "0.60")),
-    "rbac_leaks": 0,
-}
 
 
 def load_golden(path: Path = GOLDEN) -> tuple[dict[str, Principal], list[dict[str, Any]]]:
@@ -373,20 +363,6 @@ def deterministic_scores(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def check_gate(scores: dict[str, Any]) -> list[str]:
-    failures = []
-    for metric in ("faithfulness", "context_recall", "refusal_accuracy", "answer_rate"):
-        value = scores.get(metric)
-        # NaN compares false with everything, so an unscored metric would slip through a plain `<`.
-        if not isinstance(value, (int, float)) or not math.isfinite(value):
-            failures.append(f"{metric} could not be scored ({value})")
-        elif value < THRESHOLDS[metric]:
-            failures.append(f"{metric} {value:.3f} < {THRESHOLDS[metric]:.2f}")
-    if scores["rbac_leaks"]:
-        failures.append(f"{len(scores['rbac_leaks'])} access-control leak(s)")
-    return failures
-
-
 # Reports -------------------------------------------------------------------------------------
 
 
@@ -463,7 +439,11 @@ def main() -> int:
     if args.stage == "retrieval":
         payload = asyncio.run(evaluate_retrieval(settings, embedder, reranker))
         print(write_report("retrieval_eval", payload).read_text())
-        return 1 if args.gate and payload["rbac_leaks"] else 0
+        failures = check_retrieval_gate(payload)
+        if args.gate and failures:
+            print("Retrieval gate failed: " + "; ".join(failures), file=sys.stderr)
+            return 1
+        return 0
 
     rows = asyncio.run(run_agent_cases(settings, embedder, reranker, args.sample))
     scores = deterministic_scores(rows)

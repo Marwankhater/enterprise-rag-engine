@@ -1,6 +1,6 @@
 import math
 
-from ml_pipeline.evaluate_rag import check_gate
+from ml_pipeline.gates import check_gate, check_retrieval_gate
 
 GOOD = {
     "faithfulness": 0.93,
@@ -29,3 +29,11 @@ def test_provider_failure_that_refuses_everything_fails_the_gate():
 
 def test_access_leak_fails_the_gate():
     assert check_gate({**GOOD, "rbac_leaks": [{"case": "x"}]}) == ["1 access-control leak(s)"]
+
+
+def test_retrieval_gate_judges_the_served_mode_and_leaks():
+    modes = {"hybrid": {"hit@5": 0.5}, "hybrid+rerank": {"hit@5": 1.0}}
+    assert check_retrieval_gate({"modes": modes, "rbac_leaks": []}) == []
+    modes["hybrid+rerank"] = {"hit@5": 0.9}
+    failures = check_retrieval_gate({"modes": modes, "rbac_leaks": [{"case": "x"}]})
+    assert failures == ["hit@5 0.900 < 0.95", "1 access-control leak(s)"]

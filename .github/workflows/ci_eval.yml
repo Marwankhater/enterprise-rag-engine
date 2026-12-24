@@ -2,9 +2,10 @@ name: ci
 
 # 1. test            lint and the full test suite against real PostgreSQL (pgvector) and Redis Stack
 # 2. retrieval-eval  real embedding and reranker models on the golden set; fails on any access leak
+#                    or when the answering passage falls out of the top five
 # 3. quality-gate    the agent end to end, scored with Ragas; fails below the thresholds.
-#                    Needs the LLM_API_KEY secret (a free Groq key works). Without it the job is skipped
-#                    with a notice, so forks and first runs still go green on the parts that need no key.
+#                    Run by hand (workflow_dispatch): it needs more model calls than a free provider
+#                    tier allows on every push. Needs the LLM_API_KEY secret.
 
 on:
   push:
@@ -94,6 +95,7 @@ jobs:
 
   quality-gate:
     needs: retrieval-eval
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     services: *services
